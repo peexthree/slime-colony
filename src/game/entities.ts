@@ -119,6 +119,10 @@ const activeKeys: number[] = [];
 export const defaultNearbyBuf: Enemy[] = [];
 export const sporeNearbyBuf: Enemy[] = [];
 
+function hashKey(cx: number, cy: number): number {
+  return ((cx & 0xffff) << 16) | (cy & 0xffff);
+}
+
 /** Пересборка сетки по текущим позициям врагов (вызывается раз за шаг симуляции) */
 export function buildHash(ctx: Ctx): void {
   for (let i = 0; i < activeKeys.length; i++) {
@@ -136,7 +140,7 @@ export function buildHash(ctx: Ctx): void {
     const e = enemies[i];
     const cx = Math.floor(e.x / CELL);
     const cy = Math.floor(e.y / CELL);
-    const key = cx * 1024 + cy;
+    const key = hashKey(cx, cy);
     let arr = hash.get(key);
     if (!arr) {
       arr = cellPool.pop() ?? [];
@@ -156,7 +160,7 @@ export function nearby(x: number, y: number, radius: number, outBuf: Enemy[] = d
   const c1y = Math.floor((y + radius) / CELL);
   for (let cx = c0x; cx <= c1x; cx++) {
     for (let cy = c0y; cy <= c1y; cy++) {
-      const arr = hash.get(cx * 1024 + cy);
+      const arr = hash.get(hashKey(cx, cy));
       if (arr) {
         for (let k = 0; k < arr.length; k++) outBuf.push(arr[k]);
       }
@@ -174,7 +178,7 @@ export function nearbyRect(x0: number, y0: number, x1: number, y1: number, pad: 
   const c1y = Math.floor((y1 + pad) / CELL);
   for (let cx = c0x; cx <= c1x; cx++) {
     for (let cy = c0y; cy <= c1y; cy++) {
-      const arr = hash.get(cx * 1024 + cy);
+      const arr = hash.get(hashKey(cx, cy));
       if (arr) {
         for (let k = 0; k < arr.length; k++) outBuf.push(arr[k]);
       }
@@ -185,5 +189,5 @@ export function nearbyRect(x0: number, y0: number, x1: number, y1: number, pad: 
 
 /** Прямой доступ к клетке хеша (расталкивание врагов) */
 export function hashCell(ex: number, ey: number): Enemy[] | undefined {
-  return hash.get(Math.floor(ex / CELL) * 1024 + Math.floor(ey / CELL));
+  return hash.get(hashKey(Math.floor(ex / CELL), Math.floor(ey / CELL)));
 }

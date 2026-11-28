@@ -1,7 +1,7 @@
 // Враги: спавн по спавн-таблице и волнам, смерть с экосистемой расщеплений,
 // ИИ (погоня/отступление/мембрана/навыки/хвостик/заражение/элиты), рейды на башни.
 import { getLocale, t } from '../i18n';
-import { BOSS_EVERY, DNA_COLORS, ELITE, ENEMIES, ENEMY_CAP, PLAYER, SCALES, SPAWN, SPAWN_TABLE } from '../engine/types';
+import { BOSS_EVERY, DNA_COLORS, ELITE, ENEMIES, ENEMY_CAP, SCALES, SPAWN, SPAWN_TABLE } from '../engine/types';
 import type { DnaBranch, EliteMutation, EnemyType } from '../engine/types';
 import { WaveDirector } from '../engine/waves';
 import { unlockCodexEntry } from '../engine/codex';
@@ -12,7 +12,6 @@ import { hashCell, nearby, sporeNearbyBuf } from './entities';
 import { effDmg, playerRadius, refreshCodexBonuses } from './state';
 import { biomeEnemyFlow, biomeEnemySpeedMul, biomeKbDecayRate } from './biomeFx';
 import { applyDamageToPlayer, enemyCauseLabel } from './combat';
-import { finishRun } from './runFlow';
 import { startMetamorphosis } from './metamorphosis';
 import { showToast } from '../ui/toast';
 
@@ -117,14 +116,10 @@ export function killEnemy(ctx: Ctx, e: Enemy, idx: number): void {
     ctx.svc.overlay.spawnPulse(tip.x, tip.y, def.color, e.type === 'boss' ? 130 : 55);
     ctx.svc.sim.spawnPlayerSpores(toSimXSafe(ctx, tip.x), toSimYSafe(ctx, tip.y), 1500);
   }
-  // Титан масштаба: убийство открывает метаморфоз (или финал на шкале 5)
+  // Титан масштаба: убийство открывает метаморфоз (или Overdrive/финал на макс. шкале)
   if (e.titan) {
     ctx.titanPending = false;
     ctx.enemies.splice(idx, 1);
-    if (ctx.scaleIdx >= SCALES.length - 1) {
-      finishRun(ctx, true);
-      return;
-    }
     startMetamorphosis(ctx);
     return;
   }
@@ -143,6 +138,7 @@ export function killEnemy(ctx: Ctx, e: Enemy, idx: number): void {
   if (e.type === 'splitter') {
     // Личинка-дробитель: распадается на двух бегунов
     for (let k = 0; k < 2; k++) {
+      if (ctx.enemies.length >= ENEMY_CAP) break;
       spawnEnemy(ctx, 'runner', undefined, e.x + (Math.random() - 0.5) * 30, e.y + (Math.random() - 0.5) * 30);
     }
   }
@@ -158,11 +154,12 @@ export function killEnemy(ctx: Ctx, e: Enemy, idx: number): void {
   if (e.type === 'brood' && e.colonyId > 0) {
     // Смерть выводка кормит матку
     const mom = ctx.enemies.find((x) => x.id === e.colonyId);
-    if (mom) mom.hp = Math.min(mom.maxHp, mom.hp + mom.maxHp * 0.05);
+    if (mom && mom.hp > 0) mom.hp = Math.min(mom.maxHp, mom.hp + mom.maxHp * 0.05);
   }
   if (e.elite === 'necromancer') {
     // Некромант поднимает трёх личинок на месте смерти
     for (let k = 0; k < 3; k++) {
+      if (ctx.enemies.length >= ENEMY_CAP) break;
       spawnEnemy(ctx, 'grub', undefined, e.x + (Math.random() - 0.5) * 50, e.y + (Math.random() - 0.5) * 50);
     }
   }
@@ -356,6 +353,7 @@ export function stepEnemies(ctx: Ctx, dt: number): void {
   const overlay = ctx.svc.overlay;
   const sfx = ctx.svc.sfx;
   for (let i = ctx.enemies.length - 1; i >= 0; i--) {
+    if (ctx.dying || ctx.gameOver) break;
     const e = ctx.enemies[i];
     if (e.hp <= 0) {
       killEnemy(ctx, e, i);
@@ -364,9 +362,13 @@ export function stepEnemies(ctx: Ctx, dt: number): void {
     const def = ENEMIES[e.type];
     let eSpeed = def.speed * ctx.svc.waves.speedMul() * SCALES[ctx.scaleIdx].enemySpeedMul * ctx.dailyEnemySpeedMul;
     for (const n of ctx.bioNodes) {
-      if (n.owner === -1 && n.kind === 'gen' && Math.hypot(e.x - n.x, e.y - n.y) < 220) {
-        eSpeed *= 1.25;
-        break;
+      if (n.owner === -1 && n.kind === 'gen') {
+        const dxn = e.x - n.x;
+        const dyn = e.y - n.y;
+        if (dxn * dxn + dyn * dyn < 220 * 220) {
+          eSpeed *= 1.25;
+          break;
+        }
       }
     }
     // Ярость элиты: +100% скорость при низком HP (Этап 4.3)
@@ -600,9 +602,9 @@ export function stepEnemies(ctx: Ctx, dt: number): void {
     }
     // Заражённый союзник врезается во врагов
     if (e.infected > 0 && e.atkCd <= 0) {
-      for (const o of ctx.enemies) {
+      for (const o of nearby(e.x, e.y, e.radius + 32)) {
         if (o === e || o.infected > 0 || o.hp <= 0) continue;
-        if (Math.hypot(o.x - e.x, o.y - o.y) < e.radius + o.radius) {
+        if (Math.hypot(o.x - e.x, o.y - e.y) < e.radius + o.radius) {
           o.hp -= def.dmg * 2;
           o.flash = 0.1;
           e.atkCd = 0.5;
@@ -635,7 +637,7 @@ function stepEnemySkill(ctx: Ctx, e: Enemy, def: (typeof ENEMIES)[EnemyType]): v
     // Целитель: лечит ближний штамм - приоритетная цель
     e.skillCd = 0.6;
     e.flash = 0.15;
-    for (const o of ctx.enemies) {
+    for (const o of nearby(e.x, e.y, 90)) {
       if (o === e || o.infected > 0 || o.hp <= 0) continue;
       if (Math.hypot(o.x - e.x, o.y - e.y) < 90) o.hp = Math.min(o.maxHp, o.hp + 7);
     }
@@ -645,9 +647,8 @@ function stepEnemySkill(ctx: Ctx, e: Enemy, def: (typeof ENEMIES)[EnemyType]): v
     const radius = 130;
     overlay.spawnPulse(e.x, e.y, ENEMIES.pulsar.color, radius + 20);
     sfx.nova();
-    for (const o of ctx.enemies) { if (o === e) continue; o.tailCd = Math.max(o.tailCd, 0); }
     const pd = Math.hypot(ctx.player.x - e.x, ctx.player.y - e.y);
-    if (pd < radius + PLAYER.radius && ctx.player.iframe <= 0) {
+    if (pd < radius + playerRadius(ctx) && ctx.player.iframe <= 0) {
       applyDamageToPlayer(ctx, def.dmg, enemyCauseLabel('pulsar', false, e.elite, 'импульс', 'shockwave'));
       const kx = (ctx.player.x - e.x) / Math.max(1, pd);
       const ky = (ctx.player.y - e.y) / Math.max(1, pd);
@@ -661,6 +662,7 @@ function stepEnemySkill(ctx: Ctx, e: Enemy, def: (typeof ENEMIES)[EnemyType]): v
     for (const o of ctx.enemies) if (o.colonyId === e.id) broodAlive++;
     if (broodAlive < 6) {
       for (let k = 0; k < 2; k++) {
+        if (ctx.enemies.length >= ENEMY_CAP) break;
         spawnEnemy(ctx, 'brood', undefined, e.x + (Math.random() - 0.5) * 40, e.y + (Math.random() - 0.5) * 40);
         const b = ctx.enemies[ctx.enemies.length - 1];
         if (b.type === 'brood') b.colonyId = e.id;

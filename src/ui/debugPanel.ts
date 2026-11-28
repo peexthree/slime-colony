@@ -279,12 +279,16 @@ export function mountDebugPanel(ctx: Ctx): void {
   const fpsEl = panel.querySelector('.db-fps') as HTMLElement;
   let fpsTimer = 0;
 
+  let rafId = 0;
   const loop = (now: number): void => {
-    requestAnimationFrame(loop);
+    if (!visible) {
+      rafId = 0;
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
     frameMs.push(now - last);
     if (frameMs.length > MAX_FRAMES) frameMs.shift();
     last = now;
-    if (!visible) return;
     drawGraph(gctx, frameMs, graph.width, graph.height);
     // Подсветка текущей шкалы
     for (let i = 0; i < scaleBtns.length; i++) {
@@ -301,11 +305,14 @@ export function mountDebugPanel(ctx: Ctx): void {
     }
     if (cb.checked) drawHitboxes(ctx, hbCanvas, hctx);
   };
-  requestAnimationFrame(loop);
 
   // ---------- Переключатель: регистрируется для ui/events.ts (F9 / `) ----------
   win.__lumivoreDebugToggle = () => {
     visible = !visible;
     panel.style.display = visible ? 'flex' : 'none';
+    if (visible && !rafId) {
+      last = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
   };
 }

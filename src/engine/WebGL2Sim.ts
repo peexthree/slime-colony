@@ -52,7 +52,7 @@ for (let i = 0; i < TRIG_N; i++) {
 /** cos/sin через LUT: агенты не требуют точности double (ошибка ~0.35%) */
 function trig(tab: Float32Array, angle: number): number {
   const a = angle - TWO_PI * Math.floor(angle / TWO_PI);
-  return tab[(a * (TRIG_N / TWO_PI)) | 0];
+  return tab[((a * (TRIG_N / TWO_PI)) | 0) & (TRIG_N - 1)];
 }
 
 /** Хеш WGSL physarum.wgsl (uint-математика в int32 с нормализацией) */
@@ -369,6 +369,24 @@ export class WebGL2Sim implements PhysarumSim, SimResolutionProvider {
     this.createResources(gl);
   }
 
+  /** Освобождение WebGL2-ресурсов и слушателей контекста */
+  destroy(): void {
+    if (this.canvas) {
+      this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+      this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+      this.canvas = null;
+    }
+    if (this.gl) {
+      if (this.trailTex) this.gl.deleteTexture(this.trailTex);
+      if (this.program) this.gl.deleteProgram(this.program);
+      if (this.vao) this.gl.deleteVertexArray(this.vao);
+      this.trailTex = null;
+      this.program = null;
+      this.vao = null;
+      this.gl = null;
+    }
+  }
+
   /** Настройка качества: доля активных агентов (0.35..1.0), как в WebGPUSim */
   setQualityRatio(ratio: number): void {
     // Защита от NaN/Infinity: некорректное значение трактуется как максимум
@@ -483,6 +501,7 @@ export class WebGL2Sim implements PhysarumSim, SimResolutionProvider {
     onNodeStats: (stats: SimNodeStat[]) => void
   ): void {
     void dt; // шаг фиксированный, как в WebGPU (скорости заданы за кадр)
+    if (this.contextLost) return;
 
     // Контекст кадра
     this.fTimeSeed = Math.imul(Math.floor(time * 60) >>> 0, 73856093) >>> 0;
@@ -707,7 +726,7 @@ export class WebGL2Sim implements PhysarumSim, SimResolutionProvider {
    * blur(shift(T, cam)) == WGSL blur с семплами (x + cam + tap).
    */
   private shiftTrail(camCx: number, camCy: number): void {
-    if (camCx === 0 && camCy === 0) return;
+    if (!Number.isFinite(camCx) || !Number.isFinite(camCy) || (camCx === 0 && camCy === 0)) return;
     const trail = this.trail;
     const src = this.trailTmp;
     src.set(trail);

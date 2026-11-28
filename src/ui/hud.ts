@@ -102,16 +102,53 @@ export function updateScaleHud(ctx: Ctx): void {
 
 // ---------- Кулдауны оружий ----------
 
+interface SlotCache {
+  ring: HTMLElement;
+  lvlEl: HTMLElement;
+  bg?: string;
+  lbl?: string;
+  title?: string;
+  locked?: boolean;
+  ready?: boolean;
+}
+const slotCache = new WeakMap<HTMLElement, SlotCache>();
+
 function setSlot(el: HTMLElement | null, frac: number, lvl: number, labelOverride?: string, tooltip?: string): void {
   if (!el) return;
-  const ring = el.querySelector('.wh-ring') as HTMLElement;
-  const lvlEl = el.querySelector('.wh-lvl') as HTMLElement;
+  let sc = slotCache.get(el);
+  if (!sc) {
+    sc = {
+      ring: el.querySelector('.wh-ring') as HTMLElement,
+      lvlEl: el.querySelector('.wh-lvl') as HTMLElement,
+    };
+    slotCache.set(el, sc);
+  }
   const clamped = Math.max(0, Math.min(1, frac));
-  ring.style.background = `conic-gradient(var(--cyan) ${Math.round(clamped * 360)}deg, rgba(255,255,255,0.1) 0deg)`;
-  lvlEl.textContent = labelOverride ?? (lvl > 0 ? t('wh_lvl', { lvl }) : t('wh_locked'));
-  if (tooltip) el.title = tooltip;
-  el.classList.toggle('locked', lvl === 0);
-  el.classList.toggle('ready', clamped >= 1 && lvl > 0);
+  const deg = Math.round(clamped * 360);
+  const bg = `conic-gradient(var(--cyan) ${deg}deg, rgba(255,255,255,0.1) 0deg)`;
+  if (sc.bg !== bg) {
+    sc.bg = bg;
+    sc.ring.style.background = bg;
+  }
+  const lbl = labelOverride ?? (lvl > 0 ? t('wh_lvl', { lvl }) : t('wh_locked'));
+  if (sc.lbl !== lbl) {
+    sc.lbl = lbl;
+    sc.lvlEl.textContent = lbl;
+  }
+  if (tooltip && sc.title !== tooltip) {
+    sc.title = tooltip;
+    el.title = tooltip;
+  }
+  const isLocked = lvl === 0;
+  if (sc.locked !== isLocked) {
+    sc.locked = isLocked;
+    el.classList.toggle('locked', isLocked);
+  }
+  const isReady = clamped >= 1 && lvl > 0;
+  if (sc.ready !== isReady) {
+    sc.ready = isReady;
+    el.classList.toggle('ready', isReady);
+  }
 }
 
 /** Слоты оружий и навыков: кольца перезарядки + подписи блокировок */
@@ -232,33 +269,74 @@ export function syncPauseButton(ctx: Ctx): void {
 
 // ---------- Основной HUD-синк (каждый шаг симуляции) ----------
 
+interface HudCache {
+  hpW?: string;
+  hpTxt?: string;
+  xpW?: string;
+  lvlTxt?: string;
+  timerTxt?: string;
+  waveTxt?: string;
+  killsTxt?: string;
+  tailTxt?: string;
+  tailW?: string;
+  tailState?: string;
+  nodesKey?: string;
+  bossShow?: boolean;
+  bossTitan?: boolean;
+  bossName?: string;
+  bossIco?: string;
+  bossHpW?: string;
+  bossHpTxt?: string;
+}
+const hudCache = new WeakMap<Ctx['dom'], HudCache>();
+
 /** Полный синк боевого HUD: полосы, счётчики, чипы узлов, босс-бар, статусы, BGM */
 export function updateHud(ctx: Ctx): void {
   const dom = ctx.dom;
-  dom.hpFillEl.style.width = `${Math.max(0, (ctx.player.hp / ctx.maxHp) * 100)}%`;
-  dom.hpNumEl.textContent = `${Math.ceil(ctx.player.hp)}/${ctx.maxHp}`;
-  const xpPct = `${Math.min(100, (ctx.xp / ctx.xpNext) * 100)}%`;
-  if (dom.xpConduitFillEl) dom.xpConduitFillEl.style.width = xpPct;
-  dom.levelEl.textContent = `${t('hud_lvl')} ${ctx.level}`;
-  dom.timerEl.textContent = fmtTime(ctx.gameTime);
-  dom.waveEl.textContent = `${t('hud_cycle')} ${Math.floor(ctx.gameTime / 30) + 1}`;
-  dom.killsEl.textContent = `x${ctx.kills}`;
-  // Хвост-ресурс: счётчик + цвет состояния + мигание при голоде
-  dom.tailNumEl.textContent = `${Math.round(ctx.tailLen)}/${Math.round(maxTail(ctx))}`;
-  dom.tailFillEl.style.width = `${Math.min(100, (ctx.tailLen / maxTail(ctx)) * 100)}%`;
-  dom.hpWrapEl.dataset.state = ctx.tailState;
-  dom.hpWrapEl.classList.toggle('hunger', ctx.sinceSoul > 3);
-  // Захваченные узлы: иконки прямо в HUD с тултипами
-  let chip = '';
-  for (const n of ctx.bioNodes) {
-    if (n.owner === 1) {
-      const tn = trNode(n.kind, NODE_NAMES[n.kind], NODE_POS_EFFECTS[n.kind], NODE_NEG_EFFECTS[n.kind]);
-      chip += `<svg class="chip-node-ico" viewBox="0 0 32 32" title="${tn.name}: ${tn.pos}"><use href="#ico-node-${n.kind}"/></svg>`;
-    }
+  let hc = hudCache.get(dom);
+  if (!hc) {
+    hc = {};
+    hudCache.set(dom, hc);
   }
-  dom.nodesChipEl.innerHTML = chip || `<span class="dim">${t('no_nodes')}</span>`;
+  const hpW = `${Math.max(0, (ctx.player.hp / ctx.maxHp) * 100).toFixed(1)}%`;
+  if (hc.hpW !== hpW) { hc.hpW = hpW; dom.hpFillEl.style.width = hpW; }
+  const hpTxt = `${Math.ceil(ctx.player.hp)}/${ctx.maxHp}`;
+  if (hc.hpTxt !== hpTxt) { hc.hpTxt = hpTxt; dom.hpNumEl.textContent = hpTxt; }
+  const xpPct = `${Math.min(100, (ctx.xp / ctx.xpNext) * 100).toFixed(1)}%`;
+  if (dom.xpConduitFillEl && hc.xpW !== xpPct) { hc.xpW = xpPct; dom.xpConduitFillEl.style.width = xpPct; }
+  const lvlTxt = `${t('hud_lvl')} ${ctx.level}`;
+  if (hc.lvlTxt !== lvlTxt) { hc.lvlTxt = lvlTxt; dom.levelEl.textContent = lvlTxt; }
+  const timerTxt = fmtTime(ctx.gameTime);
+  if (hc.timerTxt !== timerTxt) { hc.timerTxt = timerTxt; dom.timerEl.textContent = timerTxt; }
+  const waveTxt = `${t('hud_cycle')} ${Math.floor(ctx.gameTime / 30) + 1}`;
+  if (hc.waveTxt !== waveTxt) { hc.waveTxt = waveTxt; dom.waveEl.textContent = waveTxt; }
+  const killsTxt = `x${ctx.kills}`;
+  if (hc.killsTxt !== killsTxt) { hc.killsTxt = killsTxt; dom.killsEl.textContent = killsTxt; }
+  // Хвост-ресурс: счётчик + цвет состояния + мигание при голоде
+  const tailTxt = `${Math.round(ctx.tailLen)}/${Math.round(maxTail(ctx))}`;
+  if (hc.tailTxt !== tailTxt) { hc.tailTxt = tailTxt; dom.tailNumEl.textContent = tailTxt; }
+  const tailW = `${Math.min(100, (ctx.tailLen / maxTail(ctx)) * 100).toFixed(1)}%`;
+  if (hc.tailW !== tailW) { hc.tailW = tailW; dom.tailFillEl.style.width = tailW; }
+  if (hc.tailState !== ctx.tailState) { hc.tailState = ctx.tailState; dom.hpWrapEl.dataset.state = ctx.tailState; }
+  dom.hpWrapEl.classList.toggle('hunger', ctx.sinceSoul > 3);
+  // Захваченные узлы: иконки прямо в HUD с тултипами (dirty-check по ключам)
+  let nodesKey = `${getLocale()}:`;
+  for (const n of ctx.bioNodes) {
+    if (n.owner === 1) nodesKey += `${n.kind},`;
+  }
+  if (hc.nodesKey !== nodesKey) {
+    hc.nodesKey = nodesKey;
+    let chip = '';
+    for (const n of ctx.bioNodes) {
+      if (n.owner === 1) {
+        const tn = trNode(n.kind, NODE_NAMES[n.kind], NODE_POS_EFFECTS[n.kind], NODE_NEG_EFFECTS[n.kind]);
+        chip += `<svg class="chip-node-ico" viewBox="0 0 32 32" title="${tn.name}: ${tn.pos}"><use href="#ico-node-${n.kind}"/></svg>`;
+      }
+    }
+    dom.nodesChipEl.innerHTML = chip || `<span class="dim">${t('no_nodes')}</span>`;
+  }
 
-  updateBossHud(ctx);
+  updateBossHud(ctx, hc);
   updateStatusChips(ctx);
 
   // BGM адаптивная интенсивность
@@ -282,22 +360,28 @@ export function updateHud(ctx: Ctx): void {
 }
 
 /** Босс-бар активного Стража Цикла или Титана Масштаба */
-function updateBossHud(ctx: Ctx): void {
+function updateBossHud(ctx: Ctx, hc: HudCache): void {
   const dom = ctx.dom;
   const activeBoss = ctx.enemies.find((e) => e.titan && e.hp > 0 && e.infected <= 0)
     ?? ctx.enemies.find((e) => e.type === 'boss' && e.hp > 0 && e.infected <= 0);
   if (dom.bossHudEl && dom.bossNameEl && dom.bossHpTextEl && dom.bossHpFillEl) {
     if (activeBoss) {
-      dom.bossHudEl.classList.add('show');
-      dom.bossHudEl.classList.toggle('titan', Boolean(activeBoss.titan));
+      if (hc.bossShow !== true) { hc.bossShow = true; dom.bossHudEl.classList.add('show'); }
+      const isTitan = Boolean(activeBoss.titan);
+      if (hc.bossTitan !== isTitan) { hc.bossTitan = isTitan; dom.bossHudEl.classList.toggle('titan', isTitan); }
       const sc = SCALES[ctx.scaleIdx];
       const baseName = activeBoss.titan ? `${t('boss_titan')} · ${scaleName(sc.id)}` : t('boss_guardian');
-      dom.bossNameEl.textContent = activeBoss.enragedPhase ? `${baseName} · ${t('boss_enraged')}` : baseName;
-      if (dom.bossHudIcoUse) dom.bossHudIcoUse.setAttribute('href', activeBoss.titan ? '#ico-macro-scale' : '#ico-skull-hazard');
+      const fullName = activeBoss.enragedPhase ? `${baseName} · ${t('boss_enraged')}` : baseName;
+      if (hc.bossName !== fullName) { hc.bossName = fullName; dom.bossNameEl.textContent = fullName; }
+      const ico = activeBoss.titan ? '#ico-macro-scale' : '#ico-skull-hazard';
+      if (dom.bossHudIcoUse && hc.bossIco !== ico) { hc.bossIco = ico; dom.bossHudIcoUse.setAttribute('href', ico); }
       const bPct = Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100));
-      dom.bossHpFillEl.style.width = `${bPct.toFixed(1)}%`;
-      dom.bossHpTextEl.textContent = `${Math.ceil(activeBoss.hp)}/${Math.round(activeBoss.maxHp)}`;
-    } else {
+      const hpW = `${bPct.toFixed(1)}%`;
+      if (hc.bossHpW !== hpW) { hc.bossHpW = hpW; dom.bossHpFillEl.style.width = hpW; }
+      const hpTxt = `${Math.ceil(activeBoss.hp)}/${Math.round(activeBoss.maxHp)}`;
+      if (hc.bossHpTxt !== hpTxt) { hc.bossHpTxt = hpTxt; dom.bossHpTextEl.textContent = hpTxt; }
+    } else if (hc.bossShow !== false) {
+      hc.bossShow = false;
       dom.bossHudEl.classList.remove('show');
     }
   }

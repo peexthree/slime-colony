@@ -264,6 +264,7 @@ export function openUpgrades(ctx: Ctx): void {
     ctx.pendingUps = 0;
     ctx.paused = false;
     upgradeModal.classList.remove('show');
+    syncStagePhase(ctx);
     return;
   }
   const picks: UpgradeDef[] = [];

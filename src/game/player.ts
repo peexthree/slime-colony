@@ -159,7 +159,7 @@ function stepTailEconomy(ctx: Ctx, dt: number, mx: number, my: number): void {
   // Если хвост сжался до минимума и игрок стоит на месте без движения - голод грызёт здоровье
   if (ctx.tailLen <= TAIL.minLen + 0.1 && !isMoving && !isVoidEvent) {
     ctx.player.hp = Math.max(0, ctx.player.hp - 6 * dt);
-    if (ctx.player.hp <= 0) {
+    if (ctx.player.hp <= 0 && !ctx.dying && !ctx.gameOver) {
       ctx.lastDamageCause = {
         kind: 'starvation',
         labelRu: 'Истощение хвоста (неподвижность без энергии)',

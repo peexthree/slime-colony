@@ -336,7 +336,7 @@ export function stepAnomalies(ctx: Ctx, dt: number, runRng: () => number): void 
         ctx.tailLen = Math.max(TAIL.minLen, ctx.tailLen - 12 * dt);
         if (ctx.tailLen <= TAIL.minLen + 0.1) {
           ctx.player.hp = Math.max(0, ctx.player.hp - 6 * dt);
-          if (ctx.player.hp <= 0) {
+          if (ctx.player.hp <= 0 && !ctx.dying && !ctx.gameOver) {
             ctx.lastDamageCause = {
               kind: 'acid',
               labelRu: 'Кислотный прилив (хвост растворён)',
@@ -411,9 +411,12 @@ export function stepTailWhip(ctx: Ctx, dt: number): void {
           }
           // «Поглощение» (Вермис) и «Живой Инкубатор» (Уроборос-Паразит):
           // тело жертвы прирастает сегментами, гибрид растёт втрое сильнее
-          if (e.hp <= 0 && (ctx.genes.has('absorb') || ctx.hybridsTaken.has('ouroboros'))) {
-            const gain = e.radius * (ctx.hybridsTaken.has('ouroboros') ? 2.4 : 0.8) * ctx.codexBonuses.absorbMul;
-            ctx.tailLen = Math.min(maxTail(ctx), ctx.tailLen + gain);
+          if (e.hp <= 0) {
+            ctx.svc.overlay.spawnTailKill?.(pts[0].x, pts[0].y, e.x, e.y, e.radius, 0x66fcf1);
+            if (ctx.genes.has('absorb') || ctx.hybridsTaken.has('ouroboros')) {
+              const gain = e.radius * (ctx.hybridsTaken.has('ouroboros') ? 2.4 : 0.8) * ctx.codexBonuses.absorbMul;
+              ctx.tailLen = Math.min(maxTail(ctx), ctx.tailLen + gain);
+            }
           }
           break;
         }
@@ -437,9 +440,12 @@ export function stepTailWhip(ctx: Ctx, dt: number): void {
         ctx.whipTipCd = TAIL.cd;
         ctx.svc.overlay.pushDamage(e.x, e.y - e.radius - 6, inDmg, 0x9df5ff);
         ctx.damageDealt += inDmg;
-        if (e.hp <= 0 && (ctx.genes.has('absorb') || ctx.hybridsTaken.has('ouroboros'))) {
-          const gain = e.radius * (ctx.hybridsTaken.has('ouroboros') ? 2.4 : 0.8) * ctx.codexBonuses.absorbMul;
-          ctx.tailLen = Math.min(maxTail(ctx), ctx.tailLen + gain);
+        if (e.hp <= 0) {
+          ctx.svc.overlay.spawnTailKill?.(tip.x, tip.y, e.x, e.y, e.radius, 0x9df5ff);
+          if (ctx.genes.has('absorb') || ctx.hybridsTaken.has('ouroboros')) {
+            const gain = e.radius * (ctx.hybridsTaken.has('ouroboros') ? 2.4 : 0.8) * ctx.codexBonuses.absorbMul;
+            ctx.tailLen = Math.min(maxTail(ctx), ctx.tailLen + gain);
+          }
         }
         break;
       }
@@ -487,7 +493,7 @@ export function stepRelics(ctx: Ctx, dt: number, arcs: { x1: number; y1: number;
     if (ctx.abyssalLureTimer >= 6.0) {
       ctx.abyssalLureTimer = 0;
       overlay.spawnPulse(ctx.player.x, ctx.player.y, 0xa855f7, 180);
-      for (const e of ctx.enemies) {
+      for (const e of nearby(ctx.player.x, ctx.player.y, 180)) {
         if (e.hp > 0 && e.infected <= 0 && Math.hypot(e.x - ctx.player.x, e.y - ctx.player.y) < 180) {
           e.atkCd = Math.max(e.atkCd, 2.0);
           e.flash = 0.12;

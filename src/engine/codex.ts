@@ -224,7 +224,8 @@ export function loadCodex(): Set<string> {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return new Set<string>(['grub', 'vermis']);
     const arr = JSON.parse(raw);
-    return new Set<string>(Array.isArray(arr) ? arr : ['grub', 'vermis']);
+    if (!Array.isArray(arr)) return new Set<string>(['grub', 'vermis']);
+    return new Set<string>(arr.filter((x): x is string => typeof x === 'string'));
   } catch {
     return new Set<string>(['grub', 'vermis']);
   }
@@ -257,9 +258,10 @@ export function loadMaxScale(): number {
 
 /** Фиксация достигнутой шкалы; true если это новый рекорд */
 export function unlockScale(id: number): boolean {
-  if (id <= loadMaxScale()) return false;
+  const safeId = Number.isFinite(id) ? Math.min(Math.max(Math.floor(id), 1), 15) : 1;
+  if (safeId <= loadMaxScale()) return false;
   try {
-    localStorage.setItem(MAX_SCALE_KEY, String(id));
+    localStorage.setItem(MAX_SCALE_KEY, String(safeId));
   } catch {}
   return true;
 }

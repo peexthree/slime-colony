@@ -89,14 +89,23 @@ export function startOrResumeRun(ctx: Ctx): void {
   if (ctx.dom.startBtnLabel) ctx.dom.startBtnLabel.textContent = t('resume_run');
 }
 
+let runEpoch = 0;
+
 /** Полный сброс забега (кнопка «ЗАНОВО»): состояние, сущности, HUD, мир */
 export function resetRun(ctx: Ctx): void {
+  runEpoch++;
   const dom = ctx.dom;
   ctx.dying = false;
   ctx.dyingT = 0;
+  ctx.acc = 0;
+  ctx.simTime = 0;
+  ctx.lastGenome = null;
+  ctx.enemyIdSeq = 0;
   ctx.lastDamageCause = null;
   ctx.capturedDeathBg = null;
   ctx.liveAchCheckT = 0;
+  dom.hurtEl.classList.remove('hit');
+  dom.tailwarnEl.classList.remove('active');
   resetDailyMods(ctx);
   if (dom.deathCauseEl) dom.deathCauseEl.hidden = true;
   updateDailyHudPill(ctx);
@@ -283,7 +292,8 @@ export function beginDeathSequence(ctx: Ctx): void {
     : t('death_cause_unknown');
   showToast(ctx, t('death_toast_fatal', { cause: causeText }), 'danger');
   ctx.capturedDeathBg = null;
-  void ctx.svc.sim.captureFrame().then((fc) => { if (fc) ctx.capturedDeathBg = fc; });
+  const epoch = runEpoch;
+  void ctx.svc.sim.captureFrame().then((fc) => { if (fc && epoch === runEpoch) ctx.capturedDeathBg = fc; });
   syncStagePhase(ctx);
 }
 
@@ -446,7 +456,8 @@ export function checkLiveAchievements(ctx: Ctx, dt: number): void {
 export function maybePacifist(ctx: Ctx): void {
   if (!ctx.pacifistShown && ctx.gameTime >= 60 && ctx.spikesFired === 0) {
     ctx.pacifistShown = true;
-    showToast(ctx, 'СКРЫТЫЙ ТИТУЛ «СИМБИОНТ МИРА»: 60с без агрессии шипов');
+    const en = getLocale() === 'en';
+    showToast(ctx, en ? 'HIDDEN TITLE "WORLD SYMBIONT": 60s without spike aggression' : 'СКРЫТЫЙ ТИТУЛ «СИМБИОНТ МИРА»: 60с без агрессии шипов');
   }
 }
 
@@ -460,7 +471,8 @@ export function maybeTitanSated(ctx: Ctx, dt: number): void {
       ctx.titanSatedDone = true;
       ctx.orbs.push({ x: titan.x, y: titan.y, vx: 0, vy: 0, value: 15, color: DNA_COLORS.symbiont, dna: 'symbiont' });
       ctx.svc.overlay.spawnPulse(titan.x, titan.y, DNA_COLORS.symbiont, 140);
-      showToast(ctx, 'СЫТЫЙ ТИТАН: МУТАЦИЯ ПОГЛОТИЛА СЛЕД (+ДНК)');
+      const en = getLocale() === 'en';
+      showToast(ctx, en ? 'SATED TITAN: MUTATION ABSORBED TRAIL (+DNA)' : 'СЫТЫЙ ТИТАН: МУТАЦИЯ ПОГЛОТИЛА СЛЕД (+ДНК)');
     }
   }
 }
@@ -474,7 +486,7 @@ export function maybeWatcher(ctx: Ctx, dt: number): void {
     if (ctx.scale5NoNodeTime >= 60) {
       ctx.watcherSpawned = true;
       spawnEnemy(ctx, 'boss');
-      showToast(ctx, 'ОБРАЗЕЦ ОТКАЗЫВАЕТСЯ ОТ СИМБИОЗА: НАБЛЮДАТЕЛЬ');
+      showToast(ctx, getLocale() === 'en' ? 'SPECIMEN REFUSES SYMBIOSIS: THE WATCHER' : 'ОБРАЗЕЦ ОТКАЗЫВАЕТСЯ ОТ СИМБИОЗА: НАБЛЮДАТЕЛЬ');
     }
   } else {
     ctx.scale5NoNodeTime = 0;

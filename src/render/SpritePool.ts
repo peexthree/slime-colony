@@ -115,6 +115,8 @@ export class SpritePoolRegistry {
     s.tint = tint;
     s.blendMode = blend;
     s.rotation = 0;
+    s.alpha = 1;
+    s.scale.set(1);
     return s;
   }
 

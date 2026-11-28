@@ -39,6 +39,15 @@ export class GamepadController {
       }
     }
     if (!gp || !gp.connected) {
+      this.prevDash = false;
+      this.prevCall = false;
+      this.prevPause = false;
+      this.prevNavL = false;
+      this.prevNavR = false;
+      this.prevNavU = false;
+      this.prevNavD = false;
+      this.prevConfirm = false;
+      this.prevCancel = false;
       return {
         connected: false,
         moveX: 0,
@@ -77,8 +86,13 @@ export class GamepadController {
     }
 
     // Правый стик (оси 2 и 3)
-    const ax = deadzone(gp.axes[2] ?? 0);
-    const ay = deadzone(gp.axes[3] ?? 0);
+    let ax = deadzone(gp.axes[2] ?? 0);
+    let ay = deadzone(gp.axes[3] ?? 0);
+    const aLen = Math.hypot(ax, ay);
+    if (aLen > 1) {
+      ax /= aLen;
+      ay /= aLen;
+    }
 
     // Кнопки действий: A (0) или RT (7) = рывок, B (1) или LT (6) = зов, Start (9) = пауза
     const rawDash = !!(gp.buttons[0]?.pressed || gp.buttons[7]?.pressed || gp.buttons[5]?.pressed);

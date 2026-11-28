@@ -24,8 +24,15 @@ export function applyI18n(ctx: Ctx): void {
   };
 
   const dom = ctx.dom;
+  const en = getLocale() === 'en';
   setText('menu-brand-badge', 'brand_badge');
   setText('menu-tagline', 'tagline');
+  const splashKicker = document.getElementById('scale-splash-kicker');
+  if (splashKicker) splashKicker.textContent = en ? 'METAMORPHOSIS' : 'МЕТАМОРФОЗ';
+  const codexTabsEl = document.querySelector('.codex-tabs');
+  if (codexTabsEl) codexTabsEl.setAttribute('aria-label', en ? 'Codex filter' : 'Фильтр Кодекса');
+  const helpTabsEl = document.querySelector('.help-tabs');
+  if (helpTabsEl) helpTabsEl.setAttribute('aria-label', en ? 'Guide sections' : 'Разделы руководства');
   if (dom.menuRecordText || dom.menuRecordBadge) {
     const bl = loadBiolab();
     const recStr = t('record_badge', { time: fmtTime(bl.bestTime), runs: bl.runs, points: bl.points });

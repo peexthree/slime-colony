@@ -140,7 +140,14 @@ export class EnemyRenderer {
     this.registry.releasePool('eliteHalo');
     this.registry.releasePool('eliteMutation');
     this.registry.releasePool('enemyShield');
+    const cam = state.cam;
+    const cullSpan = cam
+      ? ((typeof window !== 'undefined' ? Math.max(window.innerWidth, window.innerHeight) : 1920) / Math.max(0.1, cam.zoom)) * 0.75 + 180
+      : 1e9;
+    const camX = cam?.x ?? state.player?.x ?? 0;
+    const camY = cam?.y ?? state.player?.y ?? 0;
     for (const e of state.enemies) {
+      if (Math.abs(e.x - camX) > cullSpan + e.radius || Math.abs(e.y - camY) > cullSpan + e.radius) continue;
       const isDead = e.hp <= 0;
       const spored = (e.sporeInf ?? 0) > 0;
       const baseTint = e.infected ? 0x66fcf1 : spored ? 0x86efac : ENEMY_COLORS[e.type];
@@ -229,28 +236,34 @@ export class EnemyRenderer {
         core.alpha = 0.85;
       }
 
-      // Визуальный телеграф атак врагов (предупреждения перед ударом)
+      // Визуальный телеграф атак врагов (мультяшные двухслойные предупреждения перед ударом)
       if (state.player && e.infected <= 0 && !isDead) {
         const skillCd = e.skillCd ?? 99;
         if ((e.type === 'spitter' || e.type === 'mirror') && skillCd <= 0.45 && skillCd > 0) {
           const prog = 1 - skillCd / 0.45;
-          const beamAlpha = 0.3 + prog * 0.55;
+          const beamAlpha = 0.38 + prog * 0.55;
           this.fxOver.moveTo(e.x, e.y).lineTo(state.player.x, state.player.y)
-            .stroke({ width: 1.5 + prog * 1.8, color: 0xff3b5c, alpha: beamAlpha });
+            .stroke({ width: 4.5 + prog * 2, color: 0x160e26, alpha: beamAlpha * 0.75, cap: 'round' });
+          this.fxOver.moveTo(e.x, e.y).lineTo(state.player.x, state.player.y)
+            .stroke({ width: 2 + prog * 1.8, color: 0xff4d6d, alpha: beamAlpha, cap: 'round' });
           this.fxOver.circle(e.x, e.y, e.radius + 6 * prog)
-            .stroke({ width: 2, color: 0xff3b5c, alpha: beamAlpha });
+            .stroke({ width: 4, color: 0x160e26, alpha: beamAlpha * 0.7 })
+            .stroke({ width: 2.2, color: 0xff4d6d, alpha: beamAlpha });
         } else if (e.type === 'pulsar' && skillCd <= 0.75 && skillCd > 0) {
           const prog = 1 - skillCd / 0.75;
           const warnRad = 130 * prog;
           this.fxOver.circle(e.x, e.y, warnRad)
-            .stroke({ width: 2, color: 0xf97316, alpha: 0.35 + prog * 0.55 });
+            .stroke({ width: 4.5, color: 0x160e26, alpha: 0.45 + prog * 0.35 })
+            .stroke({ width: 2.4, color: 0xf97316, alpha: 0.5 + prog * 0.45 });
         } else if (e.type === 'boss' || e.titan) {
           const auraRad = e.radius * 1.35;
           const aStart = time * 2.2;
           this.fxOver.arc(e.x, e.y, auraRad, aStart, aStart + 1.2)
-            .stroke({ width: 3, color: 0xff3b5c, alpha: 0.65 });
+            .stroke({ width: 5.5, color: 0x160e26, alpha: 0.65, cap: 'round' })
+            .stroke({ width: 3.2, color: 0xff4d6d, alpha: 0.82, cap: 'round' });
           this.fxOver.arc(e.x, e.y, auraRad, aStart + Math.PI, aStart + Math.PI + 1.2)
-            .stroke({ width: 3, color: 0xff3b5c, alpha: 0.65 });
+            .stroke({ width: 5.5, color: 0x160e26, alpha: 0.65, cap: 'round' })
+            .stroke({ width: 3.2, color: 0xff4d6d, alpha: 0.82, cap: 'round' });
         }
       }
 
@@ -277,13 +290,13 @@ export class EnemyRenderer {
       }
 
       if (e.type === 'boss' || e.type === 'brute' || e.elite) {
-        const progress = Math.max(0, e.hp / e.maxHp);
-        const r = e.radius + 9;
+        const progress = Math.max(0, e.hp / Math.max(1, e.maxHp));
+        const r = e.radius + 10;
         this.fxOver.circle(e.x, e.y, r)
-          .stroke({ width: 4, color: 0x040a10, alpha: 0.7 });
+          .stroke({ width: 6.5, color: 0x160e26, alpha: 0.88 });
         this.fxOver.moveTo(e.x + Math.cos(-Math.PI / 2) * r, e.y + Math.sin(-Math.PI / 2) * r);
         this.fxOver.arc(e.x, e.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
-          .stroke({ width: 2.6, color: ENEMY_HP_ARC_COLOR, alpha: 0.94 });
+          .stroke({ width: 3.8, color: ENEMY_HP_ARC_COLOR, alpha: 0.98, cap: 'round' });
       }
 
       if (e.elite) {

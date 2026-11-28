@@ -93,11 +93,15 @@ export class WaveDirector {
       }
     }
     // Очередь постепенного добавления: swarm не вываливается мгновенно
-    this.queueT -= dt;
-    while (this.queue.length > 0 && this.queueT <= 0) {
-      const q = this.queue.shift()!;
-      this.queueT = 0.08;
-      this.hooks.addEnemy(q.type, q.side === null ? undefined : q.side);
+    if (this.queue.length > 0) {
+      this.queueT -= dt;
+      while (this.queue.length > 0 && this.queueT <= 0) {
+        const q = this.queue.shift()!;
+        this.queueT += 0.08;
+        this.hooks.addEnemy(q.type, q.side === null ? undefined : q.side);
+      }
+    } else {
+      this.queueT = 0;
     }
     // Активные эффекты
     if (this.active) {

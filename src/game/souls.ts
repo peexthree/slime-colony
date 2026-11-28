@@ -15,8 +15,8 @@ import { showToast } from '../ui/toast';
 
 /** Магнитная элита притягивает душу; true - душа захвачена её полем */
 export function eliteMagnetPull(ctx: Ctx, o: XpOrb, dt: number): boolean {
-  for (const e of ctx.enemies) {
-    if (e.elite !== 'magnetic' || e.infected > 0) continue;
+  for (const e of nearby(o.x, o.y, 200)) {
+    if (e.hp <= 0 || e.elite !== 'magnetic' || e.infected > 0) continue;
     const dd = Math.hypot(e.x - o.x, e.y - o.y);
     if (dd < 200) {
       o.vx += ((e.x - o.x) / Math.max(1, dd)) * 480 * dt;

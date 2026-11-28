@@ -1,7 +1,7 @@
 // Слой эффектов LUMIVORE: пульс-кольца, вспышки полигона, пятна био-крови,
 // призрачный шлейф рывка, снаряды и души, цифры урона, био-радар и параллакс боке/снега.
 // Все частицы живут в спрайтовых пулах: нулевые аллокации в горячем кадре.
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { SCALES } from '../engine/types';
 import { RenderState, RenderTextures } from './views';
 import { SpritePool, SpritePoolRegistry } from './SpritePool';
@@ -38,6 +38,9 @@ export class VfxLayer {
   private rings: PulseRing[] = [];
   /** Вспышки полигона Кольца Смерти */
   private polys: { pts: { x: number; y: number }[]; life: number; color: number }[] = [];
+  /** Анимации убийства/укола кончиком хвоста */
+  private tailKills: { tipX: number; tipY: number; tx: number; ty: number; r: number; color: number; life: number; maxLife: number }[] = [];
+  private tailStrikeTimer = 0;
   /** Пятна биомассы на месте погибших врагов */
   private splats: { x: number; y: number; r: number; color: number; life: number; maxLife: number }[] = [];
   /** Призрачный шлейф Фазового рывка */
@@ -69,15 +72,16 @@ export class VfxLayer {
     private readonly registry: SpritePoolRegistry,
     private readonly tex: RenderTextures,
   ) {
-    // Пул цифр урона: Text-объекты (стиль назначается при выдаче)
+    // Пул цифр урона: Text-объекты с жирной мультяшной обводкой
     this.dmgPool = new SpritePool<Text>(() => {
       const tx = new Text({
         text: '',
         style: {
-          fontFamily: '"JetBrains Mono", Consolas, monospace',
-          fontSize: 13,
-          fontWeight: 'bold',
+          fontFamily: '"Fredoka", "Nunito", "Rubik", "Segoe UI", sans-serif',
+          fontSize: 15,
+          fontWeight: '900',
           fill: 0xffffff,
+          stroke: { color: 0x160e26, width: 4, join: 'round' },
         },
       });
       tx.anchor.set(0.5);
@@ -150,6 +154,18 @@ export class VfxLayer {
     this.splats.push({ x, y, r: 8 + Math.random() * 10, color, life: 2.2, maxLife: 2.2 });
   }
 
+  /** Эффект убийства/укола кончиком хвоста: хлыстовой росчерк, всплеск и втягивание биомассы */
+  spawnTailKill(tipX: number, tipY: number, tx: number, ty: number, r = 16, color = 0x66fcf1): void {
+    if (this.tailKills.length > 16) this.tailKills.shift();
+    this.tailKills.push({ tipX, tipY, tx, ty, r, color, life: 0.34, maxLife: 0.34 });
+    this.tailStrikeTimer = 0.24;
+  }
+
+  /** Текущий импульс выпада жала на кончике хвоста (0..1) */
+  getTailStrikePulse(): number {
+    return Math.max(0, Math.min(1, this.tailStrikeTimer / 0.24));
+  }
+
   /** Всплывающая цифра урона над врагом */
   pushDamage(x: number, y: number, value: number, color: number): void {
     if (this.dmgLive.length > 40) this.dmgLive.shift();
@@ -190,8 +206,8 @@ export class VfxLayer {
     this.snowPool.releaseAll();
     const cam = state.cam;
     if (state.settings?.parallax === false || !cam) return;
-    const fgCamX = cam.x * 1.32;
-    const fgCamY = cam.y * 1.32;
+    const fgCamX = -cam.x * 0.32;
+    const fgCamY = -cam.y * 0.32;
     const wW = cam.worldW || 1200;
     const wH = cam.worldH || 1200;
     const texR = Math.max(1, this.tex.glow.width * 0.5);
@@ -208,7 +224,7 @@ export class VfxLayer {
     }
   }
 
-  /** Пятна био-крови от погибших врагов (рисуются под сущностями) */
+  /** Пятна био-крови от погибших врагов (мультяшные кляксы с обводкой) */
   updateSplats(dt: number): void {
     for (let j = this.splats.length - 1; j >= 0; j--) {
       const sp = this.splats[j];
@@ -219,11 +235,18 @@ export class VfxLayer {
       }
       const a = Math.min(1, sp.life / sp.maxLife);
       this.fxUnder.circle(sp.x, sp.y, sp.r)
-        .fill({ color: sp.color, alpha: 0.25 * a });
+        .fill({ color: sp.color, alpha: 0.34 * a })
+        .stroke({ width: 1.8, color: 0x160e26, alpha: 0.45 * a });
+      const ang = (sp.x * 0.13 + sp.y * 0.07) % (Math.PI * 2);
+      const sx = sp.x + Math.cos(ang) * (sp.r * 1.18);
+      const sy = sp.y + Math.sin(ang) * (sp.r * 1.18);
+      this.fxUnder.circle(sx, sy, sp.r * 0.34)
+        .fill({ color: sp.color, alpha: 0.32 * a })
+        .stroke({ width: 1.4, color: 0x160e26, alpha: 0.4 * a });
     }
   }
 
-  /** Фазовый рывок: призрачные афтер-имиджи за организмом */
+  /** Фазовый рывок: мультяшные пузырьки-шлейфы за организмом */
   updateDashTrail(state: RenderState, dt: number): void {
     const px = state.player.x;
     const py = state.player.y;
@@ -243,9 +266,9 @@ export class VfxLayer {
         continue;
       }
       const frac = af.life / 0.28;
-      this.fxUnder.circle(af.x, af.y, af.r * (0.75 + frac * 0.45))
-        .fill({ color: af.color, alpha: 0.26 * frac })
-        .stroke({ width: 1.5, color: 0xffffff, alpha: 0.35 * frac });
+      this.fxUnder.circle(af.x, af.y, af.r * (0.72 + frac * 0.42))
+        .fill({ color: af.color, alpha: 0.34 * frac })
+        .stroke({ width: 2.4, color: 0x160e26, alpha: 0.55 * frac });
     }
   }
 
@@ -254,21 +277,30 @@ export class VfxLayer {
     for (const a of state.arcs) {
       this.fxOver.moveTo(a.x1, a.y1)
         .lineTo(a.x2, a.y2)
-        .stroke({ width: 1.8, color: a.color, alpha: 0.85 });
+        .stroke({ width: 4.2, color: 0x160e26, alpha: 0.72, cap: 'round' })
+        .stroke({ width: 2.2, color: a.color, alpha: 0.95, cap: 'round' });
     }
     for (const l of state.lasers) {
       this.fxOver.moveTo(l.x1, l.y1)
         .lineTo(l.x2, l.y2)
-        .stroke({ width: 2.5, color: 0x9df5ff, alpha: 0.9 });
+        .stroke({ width: 5.0, color: 0x160e26, alpha: 0.75, cap: 'round' })
+        .stroke({ width: 2.8, color: 0x9df5ff, alpha: 0.95, cap: 'round' });
     }
   }
 
   /** Снаряды обеих сторон, души убитых врагов и молнии-орбиты */
   updateProjectiles(state: RenderState, time: number, px: number, py: number): void {
+    const cam = state.cam;
+    const cullSpan = cam
+      ? ((typeof window !== 'undefined' ? Math.max(window.innerWidth, window.innerHeight) : 1920) / Math.max(0.1, cam.zoom)) * 0.75 + 140
+      : 1e9;
+    const camX = cam?.x ?? px;
+    const camY = cam?.y ?? py;
     // Яд плевателей (мультяшный сгусток кислотной слизи)
     this.registry.releasePool('eproj');
     this.registry.releasePool('eproj_core');
     for (const p of state.eprojs) {
+      if (Math.abs(p.x - camX) > cullSpan || Math.abs(p.y - camY) > cullSpan) continue;
       const spitTex = this.tex.particles?.spitVenom;
       const sp = this.registry.makeSprite('eproj', spitTex ? 0xffffff : 0xff2a6d, spitTex ? 'normal' : 'add', spitTex);
       sp.position.set(p.x, p.y);
@@ -288,6 +320,7 @@ export class VfxLayer {
     // Снаряды игрока: мультяшные био-шипы с направлением полета
     this.registry.releasePool('proj');
     for (const p of state.projs) {
+      if (Math.abs(p.x - camX) > cullSpan || Math.abs(p.y - camY) > cullSpan) continue;
       const needleTex = this.tex.player?.projNeedle;
       const sp = this.registry.makeSprite('proj', needleTex ? 0xffffff : 0x66fcf1, needleTex ? 'normal' : 'add', needleTex);
       sp.position.set(p.x, p.y);
@@ -303,6 +336,7 @@ export class VfxLayer {
     this.registry.releasePool('orb');
     let i = 0;
     for (const o of state.xpOrbs) {
+      if (Math.abs(o.x - camX) > cullSpan || Math.abs(o.y - camY) > cullSpan) { i++; continue; }
       // Дальние души притушены: после волновой зачистки поле не устилается
       // капсулами - душа вспыхивает, когда игрок к ней приближается
       const dxo = o.x - px;
@@ -324,23 +358,30 @@ export class VfxLayer {
       i++;
     }
 
-    // Молния-орбиты вокруг игрока (Wave 3: плазменные сферы с протуберанцами)
+    // Молния-орбиты вокруг игрока (Wave 3: плазменные сферы с протуберанцами и вспышкой при выстреле)
     this.registry.releasePool('orbit');
     if (state.orbit && state.orbit.count > 0) {
       for (let k = 0; k < state.orbit.count; k++) {
         const ang = state.orbit.angle + (k * Math.PI * 2) / state.orbit.count;
         const ox = state.orbit.cx + Math.cos(ang) * state.orbit.radius;
         const oy = state.orbit.cy + Math.sin(ang) * state.orbit.radius;
+        const firing = state.arcs.some((a) => Math.hypot(a.x1 - ox, a.y1 - oy) < 28);
         const orbTex = this.tex.v3?.vfx.orbitPlasmaSphere;
         const sp = this.registry.makeSprite('orbit', orbTex ? 0xffffff : 0x9df5ff, orbTex ? 'normal' : 'add', orbTex);
         sp.position.set(ox, oy);
+        const pulse = firing ? 1.35 : 1 + Math.sin(time * 8 + k) * 0.06;
         if (orbTex) {
-          sp.scale.set(34 / 128);
-          sp.rotation = time * 3.5 + k * 1.5;
+          sp.scale.set((34 * pulse) / 128);
+          sp.rotation = time * (firing ? 9.5 : 3.5) + k * 1.5;
         } else {
-          sp.scale.set(13 / 64);
+          sp.scale.set((13 * pulse) / 64);
         }
         sp.alpha = 0.96;
+        if (firing) {
+          this.fxOver.circle(ox, oy, 18)
+            .stroke({ width: 4.5, color: 0x160e26, alpha: 0.75 })
+            .stroke({ width: 2.2, color: 0x9df5ff, alpha: 0.95 });
+        }
       }
     }
   }
@@ -383,11 +424,12 @@ export class VfxLayer {
     for (let j = 0; j < this.dmgLive.length; j++) {
       const d = this.dmgLive[j];
       const sp = this.dmgPool.acquire();
-      sp.text = d.txt;
-      sp.style.fill = `#${d.color.toString(16).padStart(6, '0')}`;
+      if (sp.text !== d.txt) sp.text = d.txt;
+      sp.tint = d.color;
       sp.position.set(d.x, d.y);
-      sp.scale.set(1 + Math.max(0, d.life - 0.35) * 0.65);
-      sp.alpha = Math.min(1, d.life / 0.35);
+      const pop = d.life > 0.46 ? 1 + ((0.6 - d.life) / 0.14) * 0.35 : 1 + Math.max(0, d.life - 0.3) * 0.6;
+      sp.scale.set(pop);
+      sp.alpha = Math.min(1, d.life / 0.32);
     }
   }
 
@@ -410,60 +452,153 @@ export class VfxLayer {
     }
   }
 
-  /** Рассекающие удары жвал (мандибулы) */
+  /** Рассекающие удары жвал (анимация смыкающегося укуса хелицер) */
   updateMandibles(state: RenderState): void {
     this.registry.releasePool('mandibleSlash');
     if (!state.mandibleSwipes) return;
     for (const ms of state.mandibleSwipes) {
-      const a = Math.min(1, ms.life / 0.16);
+      const p = 1 - Math.max(0, Math.min(1, ms.life / 0.22));
+      const snap = Math.min(1, p / 0.38);
+      const fade = Math.max(0, Math.min(1, ms.life / 0.14));
       const dirAng = Math.atan2(ms.dirY, ms.dirX);
+      const biteDist = ms.range * (0.28 + snap * 0.24);
+      const bx = ms.x + Math.cos(dirAng) * biteDist;
+      const by = ms.y + Math.sin(dirAng) * biteDist;
+
+      // Сходящиеся дуги хелицер (сначала широко раскрыты, затем резко смыкаются в центре)
+      const jawSpread = (1 - snap) * (ms.arc * 0.55) + 0.08;
+      for (const side of [-1, 1]) {
+        const baseA = dirAng + side * jawSpread;
+        const tipA = dirAng + side * (0.04 * (1 - snap));
+        const rIn = ms.range * 0.35;
+        const rOut = ms.range * (0.85 + snap * 0.22);
+        const x0 = ms.x + Math.cos(baseA) * rIn;
+        const y0 = ms.y + Math.sin(baseA) * rIn;
+        const cx = ms.x + Math.cos(baseA + side * 0.25) * (rOut * 0.72);
+        const cy = ms.y + Math.sin(baseA + side * 0.25) * (rOut * 0.72);
+        const x1 = ms.x + Math.cos(tipA) * rOut;
+        const y1 = ms.y + Math.sin(tipA) * rOut;
+        this.fxOver.moveTo(x0, y0).quadraticCurveTo(cx, cy, x1, y1)
+          .stroke({ width: 7 * fade + 1.5, color: 0x160e26, alpha: 0.85 * fade, cap: 'round' })
+          .stroke({ width: 3.6 * fade + 0.8, color: 0x00ff9d, alpha: 0.95 * fade, cap: 'round' });
+      }
+
       if (this.tex.v4?.mandiblesSlash) {
         const spSlash = this.registry.makeSprite('mandibleSlash', 0xffffff, 'normal', this.tex.v4.mandiblesSlash, this.morphOverLayer);
-        spSlash.position.set(ms.x + Math.cos(dirAng) * (ms.range * 0.35), ms.y + Math.sin(dirAng) * (ms.range * 0.35));
+        spSlash.position.set(bx, by);
         spSlash.rotation = dirAng;
-        spSlash.scale.set((ms.range * 1.3) / 256);
-        spSlash.alpha = a;
-      } else {
-        const startAng = dirAng - ms.arc / 2;
-        const endAng = dirAng + ms.arc / 2;
-        this.fxOver.arc(ms.x, ms.y, ms.range, startAng, endAng)
-          .stroke({ width: 4.5 * a, color: 0xffd166, alpha: 0.9 * a });
-        this.fxOver.arc(ms.x, ms.y, ms.range * 0.8, startAng + 0.1, endAng - 0.1)
-          .stroke({ width: 2.0 * a, color: 0xffffff, alpha: 0.75 * a });
+        spSlash.scale.set(
+          (ms.range * (1.05 + snap * 0.38)) / 256,
+          (ms.range * (1.42 - snap * 0.45)) / 256,
+        );
+        spSlash.alpha = fade;
+      }
+
+      // Вспышка в точке смыкания хелицер
+      if (snap > 0.75) {
+        const impactX = ms.x + Math.cos(dirAng) * (ms.range * 0.92);
+        const impactY = ms.y + Math.sin(dirAng) * (ms.range * 0.92);
+        this.fxOver.circle(impactX, impactY, 8 * fade)
+          .fill({ color: 0xfef08a, alpha: 0.9 * fade })
+          .stroke({ width: 2.5, color: 0x160e26, alpha: 0.8 * fade });
       }
     }
   }
 
-  /** Био-радар: стрелки-маркеры направления на удалённые узлы и боссов */
+  /** Анимация казни/укола кончиком хвоста по жертве */
+  updateTailKills(dt: number): void {
+    this.tailStrikeTimer = Math.max(0, this.tailStrikeTimer - dt);
+    for (let j = this.tailKills.length - 1; j >= 0; j--) {
+      const tk = this.tailKills[j];
+      tk.life -= dt;
+      if (tk.life <= 0) {
+        this.tailKills.splice(j, 1);
+        continue;
+      }
+      const p = 1 - tk.life / tk.maxLife;
+      const fade = Math.min(1, tk.life / (tk.maxLife * 0.45));
+      const dx = tk.tx - tk.tipX;
+      const dy = tk.ty - tk.tipY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const bend = Math.sin(p * Math.PI) * Math.min(28, dist * 0.25);
+      const cx = (tk.tipX + tk.tx) * 0.5 + nx * bend;
+      const cy = (tk.tipY + tk.ty) * 0.5 + ny * bend;
+
+      // Хлыстовой удар от кончика хвоста к жертве
+      this.fxOver.moveTo(tk.tipX, tk.tipY).quadraticCurveTo(cx, cy, tk.tx, tk.ty)
+        .stroke({ width: 7.5 * fade, color: 0x160e26, alpha: 0.88 * fade, cap: 'round' })
+        .stroke({ width: 3.8 * fade, color: tk.color, alpha: 0.98 * fade, cap: 'round' });
+
+      // Мультяшная 4-лучевая звезда-укол в точке жертвы
+      const starR = (tk.r * 0.9 + 14) * (0.6 + Math.sin(p * Math.PI) * 0.7);
+      const starIn = starR * 0.28;
+      const pts: { x: number; y: number }[] = [];
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + p * 0.6;
+        const rr = k % 2 === 0 ? starR : starIn;
+        pts.push({ x: tk.tx + Math.cos(a) * rr, y: tk.ty + Math.sin(a) * rr });
+      }
+      this.fxOver.poly(pts)
+        .fill({ color: 0xffffff, alpha: 0.92 * fade })
+        .stroke({ width: 2.6, color: 0x160e26, alpha: 0.85 * fade, join: 'round' });
+
+      // Сгусток поглощённой биомассы летит от жертвы обратно в кончик хвоста
+      const retT = Math.min(1, p * 1.25);
+      const inv = 1 - retT;
+      const rx = inv * inv * tk.tx + 2 * inv * retT * cx + retT * retT * tk.tipX;
+      const ry = inv * inv * tk.ty + 2 * inv * retT * cy + retT * retT * tk.tipY;
+      this.fxOver.circle(rx, ry, 5.5 * fade + 1.5)
+        .fill({ color: 0x86efac, alpha: 0.95 * fade })
+        .stroke({ width: 2.2, color: 0x160e26, alpha: 0.85 * fade });
+    }
+  }
+
+  /** Био-радар: чёткие цветные мультяшные стрелки-указатели на башни, рейды и боссов */
   updateRadar(state: RenderState, time: number): void {
-    this.registry.releasePool('radarArrow');
     if (!state.radarMarkers || !state.player) return;
     for (const rm of state.radarMarkers) {
-      const markerDist = 95;
+      const isAlert = rm.icon === 'boss' || rm.icon === 'titan' || rm.icon === 'raid';
+      const markerDist = isAlert ? 104 : 92;
       const mx = state.player.x + Math.cos(rm.angle) * markerDist;
       const my = state.player.y + Math.sin(rm.angle) * markerDist;
-      if (this.tex.v4?.uiRadarArrow) {
-        const spArr = this.registry.makeSprite('radarArrow', 0xffffff, 'normal', this.tex.v4.uiRadarArrow, this.morphOverLayer);
-        spArr.position.set(mx, my);
-        spArr.rotation = rm.angle + Math.PI / 2;
-        spArr.scale.set((rm.icon === 'boss' || rm.icon === 'titan' || rm.icon === 'raid' ? 28 : 22) / 64);
-        spArr.alpha = 0.95;
-        this.fxOver.circle(mx, my, rm.icon === 'boss' || rm.icon === 'titan' || rm.icon === 'raid' ? 12 + Math.sin(time * 8) * 2 : 10)
-          .stroke({ width: 1.8, color: rm.icon === 'raid' ? 0xffb800 : rm.color, alpha: 0.88 });
-      } else {
-        const tipX = mx + Math.cos(rm.angle) * 12;
-        const tipY = my + Math.sin(rm.angle) * 12;
-        const leftX = mx + Math.cos(rm.angle + 2.4) * 8;
-        const leftY = my + Math.sin(rm.angle + 2.4) * 8;
-        const rightX = mx + Math.cos(rm.angle - 2.4) * 8;
-        const rightY = my + Math.sin(rm.angle - 2.4) * 8;
-        this.fxOver.moveTo(tipX, tipY).lineTo(leftX, leftY).lineTo(rightX, rightY).closePath()
-          .fill({ color: rm.color, alpha: 0.95 });
-        if (rm.icon === 'boss' || rm.icon === 'titan' || rm.icon === 'raid') {
-          this.fxOver.circle(mx, my, 5 + Math.sin(time * 8) * 2)
-            .stroke({ width: 2, color: rm.icon === 'raid' ? 0xffb800 : 0xff3b5c, alpha: 0.9 });
-        }
+      const pulse = isAlert ? 1 + Math.sin(time * 9) * 0.14 : 1;
+      const sz = (isAlert ? 15 : 12) * pulse;
+      const cosA = Math.cos(rm.angle);
+      const sinA = Math.sin(rm.angle);
+      const perpX = -sinA;
+      const perpY = cosA;
+
+      // Координаты мультяшной стрелки-шеврона, направленной точно на цель
+      const tipX = mx + cosA * sz;
+      const tipY = my + sinA * sz;
+      const backX = mx - cosA * (sz * 0.45);
+      const backY = my - sinA * (sz * 0.45);
+      const wingLX = mx - cosA * (sz * 0.85) + perpX * (sz * 0.78);
+      const wingLY = my - sinA * (sz * 0.85) + perpY * (sz * 0.78);
+      const wingRX = mx - cosA * (sz * 0.85) - perpX * (sz * 0.78);
+      const wingRY = my - sinA * (sz * 0.85) - perpY * (sz * 0.78);
+
+      // Тревожное кольцо рисуем ТОЛЬКО для рейда/босса/титана, чтобы обычные башни не путались с кружками
+      if (isAlert) {
+        this.fxOver.circle(mx, my, sz + 5 + Math.sin(time * 8) * 2)
+          .stroke({ width: 4.0, color: 0x160e26, alpha: 0.72 })
+          .stroke({ width: 2.2, color: rm.icon === 'raid' ? 0xffb800 : rm.color, alpha: 0.92 });
       }
+
+      this.fxOver.poly([
+        { x: tipX, y: tipY },
+        { x: wingLX, y: wingLY },
+        { x: backX, y: backY },
+        { x: wingRX, y: wingRY },
+      ])
+        .fill({ color: rm.color, alpha: 0.96 })
+        .stroke({ width: 3.4, color: 0x160e26, alpha: 0.95, join: 'round' });
+
+      // Белый блик в центре стрелки для мультяшного объёма
+      this.fxOver.circle(mx + cosA * (sz * 0.15), my + sinA * (sz * 0.15), sz * 0.18)
+        .fill({ color: 0xffffff, alpha: 0.9 });
     }
   }
 
@@ -476,5 +611,7 @@ export class VfxLayer {
     this.afterimageCd = 0;
     this.dmgLive.length = 0;
     this.dmgPool.releaseAll();
+    this.tailKills.length = 0;
+    this.tailStrikeTimer = 0;
   }
 }

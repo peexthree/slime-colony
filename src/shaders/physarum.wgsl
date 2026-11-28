@@ -527,8 +527,8 @@ fn fragMain(in: VsOut) -> @location(0) vec4<f32> {
   }
 
   // Био-штаммы Physarum: живое люминесцентное поле игрока и токсичное поле врага
-  let pDensity = cell.r;
-  let eDensity = cell.g;
+  let pDensity = max(cell.r, 0.0);
+  let eDensity = max(cell.g, 0.0);
   col += palP * (pDensity * 0.12 + pow(pDensity, 1.8) * 0.22);
   // Вражеское поле приглушено: штамм виден, но не превращает карту в муть
   col += palE * (eDensity * 0.05 + pow(eDensity, 1.8) * 0.10);
@@ -541,13 +541,16 @@ fn fragMain(in: VsOut) -> @location(0) vec4<f32> {
   let ripple = 0.5 + 0.5 * sin(rParams.time * 2.6 - fragCoord.x * 0.05 + fragCoord.y * 0.04);
   col += vec3<f32>(0.45, 0.05, 0.10) * cell.a * (0.5 + 0.5 * ripple);
 
+  // Мягкий индиго-отлив среды, чтобы тёмные мультяшные контуры #160e26 всегда чётко читались
+  col += vec3<f32>(0.025, 0.020, 0.055);
+
   // Tone-mapping: Reinhard -> gamma
   col = col / (col + vec3<f32>(1.0));
   col = pow(col, vec3<f32>(0.88));
 
-  // Виньетка
+  // Виньетка (смягчённая для читаемости контуров по краям)
   let vq = in.uv * (vec2<f32>(1.0) - in.uv.yx) * 18.0;
-  let vig = pow(clamp(vq.x * vq.y, 0.0, 1.0), 0.22);
+  let vig = pow(clamp(vq.x * vq.y, 0.0, 1.0), 0.16);
   col *= vig;
 
   return vec4<f32>(col, 1.0);

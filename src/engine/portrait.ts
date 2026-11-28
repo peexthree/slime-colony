@@ -76,7 +76,7 @@ const WEAPON_LABELS: Record<string, { ru: string; en: string }> = {
   cysts: { ru: 'ЦИСТЫ', en: 'CYSTS' },
 };
 
-const MONO = "'JetBrains Mono', 'Cascadia Mono', Consolas, 'Courier New', monospace";
+const MONO = "'Rubik', 'Nunito', 'Segoe UI', system-ui, sans-serif";
 const TAU = Math.PI * 2;
 const WHITE: RGB = [255, 255, 255];
 const GOLD = '#ffd166';
@@ -198,7 +198,7 @@ function normInput(input: PortraitInput | null | undefined) {
       damage: Math.max(0, num(st.damage)),
       points: Math.max(0, Math.floor(num(st.points))),
       record: st.record === true,
-      scale: clamp(Math.floor(num(st.scale, 1)), 1, 5), // масштаб бытия 1..5, дефолт 1
+      scale: clamp(Math.floor(num(st.scale, 1)), 1, 15), // масштаб бытия 1..15, дефолт 1
     },
   };
 }
@@ -242,7 +242,7 @@ function drawProcedural(ctx: CanvasRenderingContext2D, rng: () => number, col: R
 }
 
 function drawBackground(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement | null, rng: () => number, col: RGB): void {
-  ctx.fillStyle = '#03070c';
+  ctx.fillStyle = '#140e24';
   ctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
   let painted = false;
   if (bg && bg.width > 0 && bg.height > 0) {
@@ -258,8 +258,8 @@ function drawBackground(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement | n
     }
   }
   if (!painted) drawProcedural(ctx, rng, col);
-  // затемнение поля
-  ctx.fillStyle = 'rgba(2,6,10,0.5)';
+  // мягкое тёплое индиго-затемнение поля
+  ctx.fillStyle = 'rgba(18, 12, 34, 0.45)';
   ctx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
   // тонкая техно-сетка
   ctx.strokeStyle = rgba(col, 0.05);
@@ -284,38 +284,40 @@ function drawBackground(ctx: CanvasRenderingContext2D, bg: HTMLCanvasElement | n
 
 // ---------- организм ----------
 
-/** Хвост: сегменты с градиентом и утончением от кончика к телу + био-узлы */
+/** Хвост: мультяшная чернильная обводка + градиентные сегменты + био-узлы */
 function drawTail(ctx: CanvasRenderingContext2D, pts: Vec[], r: number, col: RGB, dim: RGB): void {
   const n = pts.length;
   if (n < 2) return;
-  const passes = [
-    { blur: 22, wMul: 2.8, aMul: 0.3 }, // мягкое свечение
-    { blur: 0, wMul: 1, aMul: 1 }, // чёткое ядро
-  ];
-  for (const pass of passes) {
-    ctx.save();
-    if (pass.blur > 0) {
-      ctx.shadowColor = rgba(col, 0.8);
-      ctx.shadowBlur = pass.blur;
-    }
-    for (let i = 0; i < n - 1; i++) {
-      const t = i / (n - 1); // 0 - кончик, 1 - тело
-      const tt = t * t; // яркость нарастает к телу
-      ctx.strokeStyle = rgba(mix(dim, col, 0.2 + 0.8 * tt), (0.1 + 0.9 * tt) * pass.aMul);
-      ctx.lineWidth = Math.max(1, (1.5 + r * 0.55 * t) * pass.wMul);
-      ctx.beginPath();
-      ctx.moveTo(pts[i].x, pts[i].y);
-      ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
-      ctx.stroke();
-    }
-    ctx.restore();
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < n - 1; i++) {
+    const t = i / (n - 1);
+    const w = Math.max(2, 2 + r * 0.58 * t);
+    ctx.strokeStyle = 'rgba(22, 14, 38, 0.9)';
+    ctx.lineWidth = w + 5;
+    ctx.beginPath();
+    ctx.moveTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+    ctx.stroke();
   }
+  for (let i = 0; i < n - 1; i++) {
+    const t = i / (n - 1); // 0 - кончик, 1 - тело
+    const tt = t * t; // яркость нарастает к телу
+    ctx.strokeStyle = rgba(mix(dim, col, 0.25 + 0.75 * tt), 0.25 + 0.75 * tt);
+    ctx.lineWidth = Math.max(1.5, 1.8 + r * 0.56 * t);
+    ctx.beginPath();
+    ctx.moveTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+    ctx.stroke();
+  }
+  ctx.restore();
   // светящиеся био-узлы вдоль хвоста
   for (let i = 2; i < n - 1; i += 3) {
     const t = i / (n - 1);
-    ctx.fillStyle = rgba(col, 0.3 + 0.6 * t);
+    ctx.fillStyle = rgba(col, 0.4 + 0.55 * t);
     ctx.beginPath();
-    ctx.arc(pts[i].x, pts[i].y, 1.5 + t * 2.5, 0, TAU);
+    ctx.arc(pts[i].x, pts[i].y, 1.8 + t * 2.5, 0, TAU);
     ctx.fill();
   }
 }
@@ -371,12 +373,15 @@ function drawBody(ctx: CanvasRenderingContext2D, c: Vec, r: number, col: RGB, di
   ctx.fill();
 
   ctx.save();
-  ctx.shadowColor = rgba(col, 0.9);
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = rgba(col, 0.9);
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#160e26';
+  ctx.lineWidth = Math.max(3.5, r * 0.14);
   ctx.beginPath();
   ctx.arc(c.x, c.y, r + 1, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(col, 0.92);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r - 1.5, 0, TAU);
   ctx.stroke();
   ctx.restore();
 
@@ -744,7 +749,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, col: RGB, w: number = PORTRAIT
 /** Размер карточки организма: формат OG-image для соцсетей и Telegram */
 export const CARD_W = 1200;
 export const CARD_H = 630;
-const CARD_BG = '#020304';
+const CARD_BG = '#140e24';
 
 /** Вход renderCreatureCard: данные забега + билд организма (все поля defensive-опциональны) */
 export interface CreatureCardInput {

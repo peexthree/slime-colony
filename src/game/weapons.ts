@@ -1,12 +1,12 @@
 // Оружие: шипы, снаряды, орбиты, нова, токсин-аура, жвала, споровые цисты
 // + вражеские снаряды и гибридные эффекты (Тесла-Сеть, перехват Грави-Хлыста).
-import { AURA, CYSTS, ENEMIES, MANDIBLES, NOVA, ORBS, PLAYER, PROJ_LIFE, PROJ_RADIUS, PROJ_SPEED, SPIKES, WEAPON_MAX_LVL } from '../engine/types';
+import { AURA, CYSTS, ENEMIES, MANDIBLES, NOVA, ORBS, PROJ_LIFE, PROJ_RADIUS, PROJ_SPEED, SPIKES, WEAPON_MAX_LVL } from '../engine/types';
 import type { EnemyType, EliteMutation } from '../engine/types';
 import type { Ctx } from './context';
 import { toSimX, toSimY } from './context';
 import type { Enemy } from './entities';
 import { nearby } from './entities';
-import { effAtkSpd, effDmg, visibleTail } from './state';
+import { effAtkSpd, effDmg, playerRadius, visibleTail } from './state';
 import { enemyDmgBonus, hitCocoonsInArea, applyDamageToPlayer, enemyCauseLabel } from './combat';
 
 /** Резонанс: орбиты шире (ген «Гармоника орбит») */
@@ -85,6 +85,7 @@ export function stepProjs(ctx: Ctx, dt: number): void {
     p.life -= dt;
     let hit = false;
     for (const e of nearby(p.x, p.y, PROJ_RADIUS + 24)) {
+      if (e.hp <= 0) continue;
       if (Math.hypot(p.x - e.x, p.y - e.y) < PROJ_RADIUS + e.radius) {
         const inDmg = p.dmg * (e.elite === 'armored' ? 0.4 : 1) * enemyDmgBonus(ctx, e);
         e.hp -= inDmg;
@@ -97,7 +98,7 @@ export function stepProjs(ctx: Ctx, dt: number): void {
         if (p.bounces > 0) {
           let best: Enemy | null = null;
           let bestD = 220;
-          for (const o of ctx.enemies) {
+          for (const o of nearby(e.x, e.y, 220)) {
             if (o === e || o.hp <= 0) continue;
             const dd = Math.hypot(o.x - e.x, o.y - e.y);
             if (dd < bestD) { bestD = dd; best = o; }
@@ -129,13 +130,13 @@ export function stepProjs(ctx: Ctx, dt: number): void {
 /** Яд врагов-плевателей: полёт, попадание в игрока;
  *  «Грави-Хлыст» (Фазовый Змей): хвост перехватывает снаряды и швыряет их во врагов */
 export function stepEnemyProjs(ctx: Ctx, dt: number): void {
+  const tailPts = ctx.hybridsTaken.has('phase_serpent') ? visibleTail(ctx) : null;
   for (let i = ctx.eprojs.length - 1; i >= 0; i--) {
     const p = ctx.eprojs[i];
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt;
-    if (ctx.hybridsTaken.has('phase_serpent')) {
-      const tailPts = visibleTail(ctx);
+    if (tailPts) {
       let nearTail = false;
       for (let k = 0; k < tailPts.length; k += 3) {
         if (Math.hypot(p.x - tailPts[k].x, p.y - tailPts[k].y) < 130) { nearTail = true; break; }
@@ -145,6 +146,7 @@ export function stepEnemyProjs(ctx: Ctx, dt: number): void {
         let best: Enemy | null = null;
         let bestD = 170;
         for (const o of prey) {
+          if (o.hp <= 0) continue;
           const dd = Math.hypot(o.x - p.x, o.y - p.y);
           if (dd < bestD) { bestD = dd; best = o; }
         }
@@ -165,7 +167,7 @@ export function stepEnemyProjs(ctx: Ctx, dt: number): void {
         }
       }
     }
-    if (Math.hypot(p.x - ctx.player.x, p.y - ctx.player.y) < 6 + PLAYER.radius && ctx.player.iframe <= 0) {
+    if (Math.hypot(p.x - ctx.player.x, p.y - ctx.player.y) < 6 + playerRadius(ctx) && ctx.player.iframe <= 0) {
       applyDamageToPlayer(ctx, p.dmg, enemyCauseLabel(p.sourceType as EnemyType, p.titan, p.elite as EliteMutation | null, 'снаряд', 'projectile'));
       p.life = 0;
     }
@@ -193,7 +195,7 @@ export function stepOrbWeapon(ctx: Ctx, dt: number, arcs: { x1: number; y1: numb
     const ox = ctx.player.x + Math.cos(ang) * orbR;
     const oy = ctx.player.y + Math.sin(ang) * orbR;
     for (const e of nearby(ox, oy, 24)) {
-      if (e.orbCd > 0) continue;
+      if (e.hp <= 0 || e.orbCd > 0) continue;
       if (Math.hypot(ox - e.x, oy - e.y) < 12 + e.radius) {
         const inDmg = dmg * enemyDmgBonus(ctx, e);
         e.hp -= inDmg;
@@ -211,8 +213,9 @@ export function stepOrbWeapon(ctx: Ctx, dt: number, arcs: { x1: number; y1: numb
       const ox = ctx.player.x + Math.cos(ang) * orbR;
       const oy = ctx.player.y + Math.sin(ang) * orbR;
       for (const e of nearby(ox, oy, 150)) {
+        if (e.hp <= 0 || e.orbCd > 0) continue;
         const dd = Math.hypot(e.x - ox, e.y - oy);
-        if (dd < 150 && e.orbCd <= 0) {
+        if (dd < 150) {
           arcs.push({ x1: ox, y1: oy, x2: e.x, y2: e.y, color: 0x9df5ff });
           e.hp -= dmg * 0.9;
           e.flash = 0.08;
@@ -241,6 +244,7 @@ export function stepNova(ctx: Ctx, dt: number): void {
   const dmg = NOVA.dmg[safeNovaIdx] * effDmg(ctx) * scMul * ctx.codexBonuses.explosiveDmgMul;
   ctx.svc.sfx.nova();
   for (const e of nearby(ctx.player.x, ctx.player.y, radius)) {
+    if (e.hp <= 0) continue;
     const d = Math.hypot(ctx.player.x - e.x, ctx.player.y - e.y);
     if (d < radius + ENEMIES[e.type].radius) {
       const inDmg = dmg * (e.elite === 'armored' ? 0.4 : 1) * enemyDmgBonus(ctx, e);
@@ -273,6 +277,7 @@ export function stepAura(ctx: Ctx, dt: number): void {
   const radius = AURA.radius[safeAuraIdx];
   const dmg = AURA.dps[safeAuraIdx] * AURA.tick * effDmg(ctx);
   for (const e of nearby(ctx.player.x, ctx.player.y, radius + 24)) {
+    if (e.hp <= 0) continue;
     if (Math.hypot(ctx.player.x - e.x, ctx.player.y - e.y) < radius + ENEMIES[e.type].radius) {
       e.hp -= dmg;
       e.flash = 0.06;
@@ -310,6 +315,7 @@ export function stepMandibles(ctx: Ctx, dt: number): void {
   }
   if (!enemyInCone) {
     for (const e of nearby(ctx.player.x, ctx.player.y, range + 20)) {
+      if (e.hp <= 0) continue;
       const dx = e.x - ctx.player.x;
       const dy = e.y - ctx.player.y;
       const d = Math.hypot(dx, dy);
@@ -325,6 +331,7 @@ export function stepMandibles(ctx: Ctx, dt: number): void {
   ctx.mandibleSwipes.push({ x: ctx.player.x, y: ctx.player.y, dirX: ctx.playerDirX, dirY: ctx.playerDirY, range, arc, life: 0.22 });
   hitCocoonsInArea(ctx, ctx.player.x + ctx.playerDirX * (range * 0.5), ctx.player.y + ctx.playerDirY * (range * 0.5), range * 0.65, dmg, 0x00ff9d);
   for (const e of nearby(ctx.player.x, ctx.player.y, range + 20)) {
+    if (e.hp <= 0) continue;
     const dx = e.x - ctx.player.x;
     const dy = e.y - ctx.player.y;
     const d = Math.hypot(dx, dy);
@@ -384,6 +391,7 @@ export function stepCysts(ctx: Ctx, dt: number): void {
     let explode = cyst.life <= 0;
     if (!explode && cyst.armed) {
       for (const e of nearby(cyst.x, cyst.y, cyst.r + 20)) {
+        if (e.hp <= 0) continue;
         if (Math.hypot(e.x - cyst.x, e.y - cyst.y) < cyst.r + e.radius) {
           explode = true;
           break;
@@ -396,6 +404,7 @@ export function stepCysts(ctx: Ctx, dt: number): void {
     ctx.svc.overlay.spawnPulse(cyst.x, cyst.y, 0x39ff14, blastR);
     ctx.svc.sim.spawnPlayerSpores(toSimX(ctx, cyst.x), toSimY(ctx, cyst.y), 300);
     for (const e of nearby(cyst.x, cyst.y, blastR + 20)) {
+      if (e.hp <= 0) continue;
       if (Math.hypot(e.x - cyst.x, e.y - cyst.y) < blastR + e.radius) {
         const inDmg = cyst.dmg * ctx.codexBonuses.explosiveDmgMul * enemyDmgBonus(ctx, e);
         e.hp -= inDmg;

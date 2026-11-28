@@ -54,7 +54,7 @@ export function maybeCompleteDaily(ctx: Ctx): void {
       showToast(ctx, t('daily_completed_toast', { pts: ctx.dailyInfo.bonusPoints }), 'success');
     }
     updateDailyHudPill(ctx);
-  } else if ((ctx.frameN & 15) === 0) {
+  } else if (!ctx.dailyRunDone && (ctx.frameN & 15) === 0) {
     updateDailyHudPill(ctx);
   }
 }

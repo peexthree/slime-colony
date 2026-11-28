@@ -43,12 +43,15 @@ export function stepBioNodes(
     const prevRaided = Boolean(n.raided);
     const pDist = Math.hypot(player.x - n.x, player.y - n.y);
     const playerIn = pDist <= n.radius;
+    const r2 = n.radius * n.radius;
 
     let enemyIn = 0;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (e.hp <= 0 || e.infected > 0) continue;
-      if (Math.hypot(e.x - n.x, e.y - n.y) <= n.radius) {
+      const dx = e.x - n.x;
+      const dy = e.y - n.y;
+      if (dx * dx + dy * dy <= r2) {
         enemyIn++;
       }
     }

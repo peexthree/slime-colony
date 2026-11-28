@@ -58,7 +58,7 @@ export class PlayerRenderer {
   }
 
   /** Хвост светляка: цепь сегментов от тела к кончику (Анатомия Wave 3) */
-  updateTail(state: RenderState, time: number): void {
+  updateTail(state: RenderState, time: number, tailStrikePulse = 0): void {
     this.registry.releasePool('ptail');
     this.registry.releasePool('ptail_vert');
     this.registry.releasePool('ptail_stinger');
@@ -98,8 +98,8 @@ export class PlayerRenderer {
       const alignPrevX = prevX + tnx * waveOffset * 0.8;
       const alignPrevY = prevY + tny * waveOffset * 0.8;
 
-      // Тонкие боковые плавники угря вдоль туловища
-      if (i > 1 && i < tn - 2 && (i / step) % 2 === 0) {
+      // Тонкие боковые плавники рисуем только как fallback, если нет мультяшных позвонков
+      if (!this.tex.v3?.tail.tailVertebra && i > 1 && i < tn - 2 && (i / step) % 2 === 0) {
         const finW = segR * 1.3;
         const finWave = Math.sin(time * 8.5 - (tn - 1 - i) * 0.35) * (segR * 0.22);
         this.organLayer.moveTo(finalX - tnx * (finW + finWave), finalY - tny * (finW + finWave))
@@ -116,10 +116,10 @@ export class PlayerRenderer {
             : 0xffffff;
 
       if (i === 0 && this.tex.v3?.tail.tailStinger) {
-        // Кончик хвоста: мультяшное ядовитое жало
-        const sp = this.registry.makeSprite('ptail_stinger', segTint, 'normal', this.tex.v3.tail.tailStinger);
+        // Кончик хвоста: мультяшное ядовитое жало (делает выпад при казни жертвы)
+        const sp = this.registry.makeSprite('ptail_stinger', tailStrikePulse > 0.15 ? 0xfef08a : segTint, 'normal', this.tex.v3.tail.tailStinger);
         alignTailSegment(sp, finalX, finalY, alignPrevX, alignPrevY);
-        sp.scale.set((segR * 2.8) / 128);
+        sp.scale.set(((segR * 2.8) * (1 + tailStrikePulse * 0.5)) / 128);
         sp.alpha = alpha;
       } else if (this.tex.v3?.tail.tailVertebra) {
         // Мультяшный позвонок хвоста
@@ -192,21 +192,32 @@ export class PlayerRenderer {
       : 1;
     const deathCoreAlpha = isDying ? Math.max(0, 1 - Math.max(0, deathP - 0.18) / 0.65) : 1;
 
+    this.playerGlow.visible = true;
     this.playerGlow.position.set(px, py);
     this.playerGlow.scale.set(((state.player.r * 2.3) / 64) * deathCoreScale);
     this.playerGlow.alpha = (0.42 + Math.sin(time * 5) * 0.08) * deathCoreAlpha;
     if (isDying) this.playerGlow.tint = 0xff3b5c;
     else if (form) this.playerGlow.tint = form.glow;
 
-    // Живое ядро клетки Светляка с вращающимися органеллами
+    // Живое ядро клетки Светляка с мультяшным squash & stretch при движении и рывке
     const nucTex = this.tex.player?.playerNucleus;
     if (nucTex && this.playerCore.texture !== nucTex) {
       this.playerCore.texture = nucTex;
     }
+    this.playerCore.visible = true;
     this.playerCore.position.set(px, py);
     const nucW = nucTex?.width || 128;
-    this.playerCore.scale.set(((state.player.r * 1.9) / nucW) * deathCoreScale);
-    this.playerCore.rotation = time * (isDying ? 3.5 : 0.35);
+    const baseCoreScale = ((state.player.r * 1.9) / nucW) * deathCoreScale;
+    const breath = 1 + Math.sin(time * 4.2) * 0.045;
+    const moveMag = state.morph ? Math.min(1, Math.hypot(state.morph.dirX, state.morph.dirY)) : 0;
+    const dashStretch = state.dashing ? 0.22 : moveMag * 0.07;
+    this.playerCore.scale.set(
+      baseCoreScale * (breath + dashStretch),
+      baseCoreScale * (breath - dashStretch * 0.72),
+    );
+    this.playerCore.rotation = state.dashing && state.morph
+      ? Math.atan2(state.morph.dirY, state.morph.dirX)
+      : time * (isDying ? 3.5 : 0.35);
     this.playerCore.alpha = deathCoreAlpha;
     if (isDying) this.playerCore.tint = 0xff7b93;
     else this.playerCore.tint = nucTex ? 0xffffff : (form?.core ?? 0xffffff);
@@ -291,8 +302,12 @@ export class PlayerRenderer {
     // ================= 1. ВЕРМИС (Жвалы, Зазубрины, Глаза-Хищники) =================
     if (morph.vermis > 0) {
       const lvl = morph.vermis;
-      const snap = Math.sin(time * 7) * 0.14 * (1 + lvl * 0.25);
-      const mLen = r * (0.85 + lvl * 0.35);
+      const activeSwipe = state.mandibleSwipes && state.mandibleSwipes.length > 0 ? state.mandibleSwipes[0] : null;
+      const swipeSnap = activeSwipe
+        ? -0.34 * Math.sin(Math.min(1, (1 - activeSwipe.life / 0.22) * 1.4) * Math.PI)
+        : 0;
+      const snap = swipeSnap !== 0 ? swipeSnap : Math.sin(time * 7) * 0.14 * (1 + lvl * 0.25);
+      const mLen = r * (0.85 + lvl * 0.35) * (activeSwipe ? 1.25 : 1);
       const col = 0x66fcf1;
       const glowCol = 0xeafffb;
 
@@ -311,20 +326,23 @@ export class PlayerRenderer {
 
         this.organLayer.moveTo(rootX, rootY)
           .quadraticCurveTo(midX, midY, tipX, tipY)
-          .stroke({ width: 2.2 + lvl * 0.7, color: col, alpha: 0.95 });
+          .stroke({ width: 4.8 + lvl * 1.0, color: 0x160e26, alpha: 0.92, cap: 'round' })
+          .stroke({ width: 2.5 + lvl * 0.7, color: col, alpha: 0.98, cap: 'round' });
 
-        this.organLayer.circle(tipX, tipY, 2 + lvl * 0.7)
-          .fill({ color: glowCol, alpha: 0.95 });
+        this.organLayer.circle(tipX, tipY, 2.4 + lvl * 0.7)
+          .fill({ color: glowCol, alpha: 0.98 })
+          .stroke({ width: 1.6, color: 0x160e26, alpha: 0.85 });
 
         if (lvl >= 2) {
           const toothX = rootX + (tipX - rootX) * 0.5 + perpX * side * 4;
           const toothY = rootY + (tipY - rootY) * 0.5 + perpY * side * 4;
           this.organLayer.moveTo(toothX, toothY)
             .lineTo(toothX - perpX * side * 6, toothY - perpY * side * 6)
-            .stroke({ width: 2, color: col, alpha: 0.85 });
+            .stroke({ width: 4.0, color: 0x160e26, alpha: 0.9, cap: 'round' })
+            .stroke({ width: 2.0, color: col, alpha: 0.95, cap: 'round' });
         }
 
-        if (lvl >= 3) {
+        if (lvl >= 3 && !this.tex.v3?.eye) {
           const eyeX = px + Math.cos(ang + side * 0.7) * (r * 0.65);
           const eyeY = py + Math.sin(ang + side * 0.7) * (r * 0.65);
           this.organLayer.circle(eyeX, eyeY, 3.2)
@@ -603,6 +621,8 @@ export class PlayerRenderer {
     this.hybrids.hide();
     this.predatorEyeContainer1.visible = false;
     this.predatorEyeContainer2.visible = false;
+    this.playerGlow.visible = false;
+    this.playerCore.visible = false;
     this.playerGlow.alpha = 1;
     this.playerCore.alpha = 1;
   }

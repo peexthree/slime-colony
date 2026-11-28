@@ -199,6 +199,10 @@ export function isHelpOpenedFromGame(): boolean {
 export function closeHelpModal(ctx: Ctx): void {
   if (helpOpenedFromGame) {
     helpOpenedFromGame = false;
+    if (ctx.pendingUps > 0) {
+      showModal(ctx, null);
+      return;
+    }
     ctx.paused = false;
     ctx.svc.sfx.startBgm();
     showModal(ctx, null);
@@ -382,7 +386,8 @@ export function renderBiolab(ctx: Ctx): void {
       card.type = 'button';
       card.className = 'bl-card' + (active ? ' owned' : bought ? ' disabled-mod' : can ? ' afford' : '');
       card.dataset.id = u.id;
-      card.setAttribute('aria-pressed', bought ? (active ? 'true' : 'false') : 'false');
+      if (bought) card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      else card.setAttribute('aria-disabled', can ? 'false' : 'true');
       let ico = 'ico-node-gen';
       let icoVb = '0 0 32 32';
       if (u.id.includes('orbs')) ico = 'ico-weapon-orbs';

@@ -16,7 +16,13 @@ export function loadLeaderboard(): LeaderboardEntry[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr : [];
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((e): e is LeaderboardEntry =>
+      Boolean(e) && typeof e === 'object'
+      && typeof e.branch === 'string'
+      && typeof e.time === 'number' && Number.isFinite(e.time)
+      && typeof e.damageDealt === 'number' && Number.isFinite(e.damageDealt)
+    );
   } catch {
     return [];
   }

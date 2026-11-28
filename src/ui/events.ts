@@ -1,6 +1,6 @@
 // Разводка событий: клавиатура, мышь, кнопки меню, слайдеры настроек, геймпад,
 // пасхалки и авто-пауза. Только слушатели - вся логика в game/ui-модулях.
-import { t, setLocale } from '../i18n';
+import { getLocale, setLocale, t } from '../i18n';
 import { SIM_HEIGHT, SIM_WIDTH } from '../engine/types';
 import { downloadPortrait, renderCreatureCard } from '../engine/portrait';
 import type { CreatureCardInput } from '../engine/portrait';
@@ -47,7 +47,7 @@ export function wireEvents(ctx: Ctx): void {
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
     ctx.keys.add(e.key.toLowerCase());
-    if ((e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && ctx.started && !ctx.gameOver) {
+    if ((e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && ctx.started && !ctx.paused && !ctx.gameOver && !ctx.dying) {
       ctx.dashRequested = true;
     }
     // Клавиши 1-4: быстрый выбор карточки апгрейда
@@ -70,8 +70,17 @@ export function wireEvents(ctx: Ctx): void {
         togglePause(ctx);
       }
     }
-    // P: пауза / возобновление во время забега
-    if (e.key.toLowerCase() === 'p' && ctx.started && !ctx.gameOver && !ctx.dying && ctx.pendingUps === 0) {
+    // P: пауза / возобновление во время забега (если не открыта подмодалка)
+    if (
+      e.key.toLowerCase() === 'p'
+      && ctx.started && !ctx.gameOver && !ctx.dying && ctx.pendingUps === 0
+      && !dom.dailyModal?.classList.contains('show')
+      && !dom.achievementsModal?.classList.contains('show')
+      && !dom.codexModal?.classList.contains('show')
+      && !dom.biolabOverlay.classList.contains('show')
+      && !dom.settingsModal?.classList.contains('show')
+      && !dom.helpModal?.classList.contains('show')
+    ) {
       togglePause(ctx);
     }
     // M: быстрое включение/выключение звука
@@ -109,9 +118,10 @@ export function wireEvents(ctx: Ctx): void {
   });
 
   // ---------- Кодекс ----------
-  document.querySelectorAll('.codex-tab').forEach((tabBtn) => {
+  const codexTabs = Array.from(document.querySelectorAll<HTMLElement>('.codex-tab'));
+  codexTabs.forEach((tabBtn, ti) => {
     tabBtn.addEventListener('click', () => {
-      document.querySelectorAll('.codex-tab').forEach((b) => {
+      codexTabs.forEach((b) => {
         b.classList.remove('active');
         b.setAttribute('aria-selected', 'false');
       });
@@ -120,6 +130,13 @@ export function wireEvents(ctx: Ctx): void {
       const cat = (tabBtn.getAttribute('data-cat') || 'all') as 'all' | 'enemy' | 'hybrid' | 'branch' | 'scale';
       setCodexCategory(ctx, cat);
     });
+    tabBtn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const next = codexTabs[(ti + (e.key === 'ArrowRight' ? 1 : -1) + codexTabs.length) % codexTabs.length];
+      next?.focus();
+      next?.click();
+    });
   });
   if (dom.codexPrevBtn) dom.codexPrevBtn.addEventListener('click', () => codexPrevPage(ctx));
   if (dom.codexNextBtn) dom.codexNextBtn.addEventListener('click', () => codexNextPage(ctx));
@@ -127,9 +144,10 @@ export function wireEvents(ctx: Ctx): void {
   if (dom.codexCloseBtn) dom.codexCloseBtn.addEventListener('click', () => showModal(ctx, !ctx.started || ctx.paused ? 'intro' : null));
 
   // ---------- Руководство ----------
-  document.querySelectorAll('.help-tab').forEach((tabBtn) => {
+  const helpTabs = Array.from(document.querySelectorAll<HTMLElement>('.help-tab'));
+  helpTabs.forEach((tabBtn, ti) => {
     tabBtn.addEventListener('click', () => {
-      document.querySelectorAll('.help-tab').forEach((b) => {
+      helpTabs.forEach((b) => {
         b.classList.remove('active');
         b.setAttribute('aria-selected', 'false');
       });
@@ -139,6 +157,13 @@ export function wireEvents(ctx: Ctx): void {
       document.querySelectorAll('.help-content').forEach((c) => {
         c.toggleAttribute('hidden', c.id !== targetId);
       });
+    });
+    tabBtn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      const next = helpTabs[(ti + (e.key === 'ArrowRight' ? 1 : -1) + helpTabs.length) % helpTabs.length];
+      next?.focus();
+      next?.click();
     });
   });
   if (dom.helpModalOpenBtn) {
@@ -322,7 +347,7 @@ export function wireEvents(ctx: Ctx): void {
   if (dom.deathAchBtn) dom.deathAchBtn.addEventListener('click', () => showModal(ctx, 'achievements'));
   if (dom.achCloseBtn) dom.achCloseBtn.addEventListener('click', () => showModal(ctx, modalBackTarget(ctx)));
   dom.helpBtn.addEventListener('click', () => {
-    if (!ctx.started || ctx.gameOver || ctx.dying) return;
+    if (!ctx.started || ctx.gameOver || ctx.dying || ctx.pendingUps > 0 || ctx.paused) return;
     ctx.paused = true;
     setHelpOpenedFromGame(true);
     sfx.setTailDrone(false);
@@ -338,7 +363,7 @@ export function wireEvents(ctx: Ctx): void {
 
   // ---------- Авто-пауза при сворачивании/переключении вкладки ----------
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && ctx.started && !ctx.paused && !ctx.gameOver) {
+    if (document.hidden && ctx.started && !ctx.paused && !ctx.gameOver && !ctx.dying) {
       ctx.paused = true;
       sfx.setTailDrone(false);
       sfx.stopBgm();
@@ -356,7 +381,10 @@ export function wireEvents(ctx: Ctx): void {
       if (konamiIdx === konamiSeq.length) {
         konamiIdx = 0;
         const active = document.body.classList.toggle('retro-oscilloscope');
-        showToast(ctx, active ? 'ПРОТОКОЛ 1984: ОСЦИЛЛОГРАФ АКТИВЕН' : 'ПРОТОКОЛ 1984: ОТКЛЮЧЕН');
+        const en = getLocale() === 'en';
+        showToast(ctx, active
+          ? (en ? 'PROTOCOL 1984: OSCILLOSCOPE ACTIVE' : 'ПРОТОКОЛ 1984: ОСЦИЛЛОГРАФ АКТИВЕН')
+          : (en ? 'PROTOCOL 1984: DISABLED' : 'ПРОТОКОЛ 1984: ОТКЛЮЧЕН'));
       }
     } else {
       konamiIdx = k === konamiSeq[0] ? 1 : 0;
@@ -366,7 +394,7 @@ export function wireEvents(ctx: Ctx): void {
   // ---------- Пасхалка 2: Ночная смена в реакторе (00:00-04:00) ----------
   const localHour = new Date().getHours();
   if (localHour >= 0 && localHour < 4) {
-    showToast(ctx, 'НОЧНАЯ СМЕНА ЕВРОКОРП-3: УЛЬТРАФИОЛЕТОВЫЙ ПРОТОКОЛ');
+    showToast(ctx, getLocale() === 'en' ? 'EUROCORP-3 NIGHT SHIFT: ULTRAVIOLET PROTOCOL' : 'НОЧНАЯ СМЕНА ЕВРОКОРП-3: УЛЬТРАФИОЛЕТОВЫЙ ПРОТОКОЛ');
   }
 
   // ---------- Пасхалка 3: 10 кликов по заголовку меню вызывают «чих» спор ----------
@@ -379,7 +407,7 @@ export function wireEvents(ctx: Ctx): void {
         titleClicks = 0;
         ctx.svc.sim.spawnPlayerSpores(SIM_WIDTH / 2, SIM_HEIGHT / 2, 4000);
         ctx.svc.overlay.spawnPulse(ctx.player.x, ctx.player.y, 0x66fcf1, 180);
-        showToast(ctx, 'ОБРАЗЕЦ ЧИХНУЛ СПОРАМИ!');
+        showToast(ctx, getLocale() === 'en' ? 'SPECIMEN SNEEZED SPORES!' : 'ОБРАЗЕЦ ЧИХНУЛ СПОРАМИ!');
       }
     });
   }
@@ -392,7 +420,7 @@ export function wireEvents(ctx: Ctx): void {
       blClicks++;
       if (blClicks >= 7) {
         blClicks = 0;
-        showToast(ctx, 'ДОСЬЕ 0xDEAD_SLIME: Проект-0 сбежал из реактора в 2024 г.');
+        showToast(ctx, getLocale() === 'en' ? 'DOSSIER 0xDEAD_SLIME: Project-0 escaped the reactor in 2024.' : 'ДОСЬЕ 0xDEAD_SLIME: Проект-0 сбежал из реактора в 2024 г.');
       }
     });
   }

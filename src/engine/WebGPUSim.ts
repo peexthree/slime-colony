@@ -43,6 +43,7 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
   private sporeCursor = 0;
   private isReadingBack = false;
   private lastReadbackTime = 0;
+  private readbackEpoch = 0;
   /** Предвыделенные скретч-буферы: ноль аллокаций на горячем пути кадра */
   private paramScratch = new ArrayBuffer(128);
   private paramF32 = new Float32Array(this.paramScratch);
@@ -94,12 +95,11 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
     });
 
     this.context = canvas.getContext('webgpu')!;
+    if (!this.context) throw new Error('Не удалось получить WebGPU-контекст канваса');
     const format = navigator.gpu.getPreferredCanvasFormat();
     this.canvasFormat = format;
 
-    // Init всегда стартует с базовой сетки (адаптивный ресайз - через setResolution)
-    this.simW = SIM_WIDTH;
-    this.simH = SIM_HEIGHT;
+    // Используем текущий this.simW/this.simH (если setResolution вызван до init, он сохраняется)
     canvas.width = this.simW;
     canvas.height = this.simH;
     this.context.configure({
@@ -251,6 +251,8 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
   }
 
   resetColonies(): void {
+    this.readbackEpoch++;
+    if (this.deviceLost || !this.device) return;
     // Очистка следов (размер под текущую адаптивную сетку)
     const zeros = new Float32Array(this.simW * this.simH * 4);
     this.device.queue.writeBuffer(this.trailA, 0, zeros);
@@ -374,15 +376,16 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
     cPass.setPipeline(this.diffusePipeline);
     cPass.dispatchWorkgroups(Math.ceil(this.simW / 8), Math.ceil(this.simH / 8));
 
+    const nodeCount = Math.min(nodes.length, MAX_NODES);
     const shouldReadback = !this.isReadingBack && performance.now() - this.lastReadbackTime > 160;
-    if (shouldReadback && nodes.length > 0) {
+    if (shouldReadback && nodeCount > 0) {
       cPass.setPipeline(this.sampleNodesPipeline);
-      cPass.dispatchWorkgroups(nodes.length);
+      cPass.dispatchWorkgroups(nodeCount);
     }
     cPass.end();
 
-    if (shouldReadback && nodes.length > 0) {
-      enc.copyBufferToBuffer(this.nodeStatsBuffer, 0, this.readbackBuffer, 0, nodes.length * 8);
+    if (shouldReadback && nodeCount > 0) {
+      enc.copyBufferToBuffer(this.nodeStatsBuffer, 0, this.readbackBuffer, 0, nodeCount * 8);
     }
 
     const rPass = enc.beginRenderPass({
@@ -402,15 +405,17 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
     this.pingPong = 1 - this.pingPong;
 
     // 4. Асинхронное чтение плотности штаммов на узлах (без блокировки кадра)
-    if (shouldReadback && nodes.length > 0) {
+    if (shouldReadback && nodeCount > 0) {
       this.isReadingBack = true;
       this.lastReadbackTime = performance.now();
+      const epoch = this.readbackEpoch;
       this.readbackBuffer.mapAsync(GPUMapMode.READ).then(() => {
-        const raw = new Float32Array(this.readbackBuffer.getMappedRange()).slice(0, nodes.length * 2);
+        const raw = new Float32Array(this.readbackBuffer.getMappedRange()).slice(0, nodeCount * 2);
         this.readbackBuffer.unmap();
         this.isReadingBack = false;
+        if (epoch !== this.readbackEpoch) return;
         const stats: NodeStat[] = [];
-        for (let i = 0; i < nodes.length; i++) {
+        for (let i = 0; i < nodeCount; i++) {
           stats.push({ playerDensity: raw[i * 2], enemyDensity: raw[i * 2 + 1] });
         }
         onNodeStats(stats);
@@ -436,5 +441,20 @@ export class WebGPUSim implements PhysarumSim, SimResolutionProvider {
       console.warn('captureFrame fallback to null:', e);
       return null;
     }
+  }
+
+  /** Освобождение GPU-буферов и устройства */
+  destroy(): void {
+    this.readbackEpoch++;
+    this.deviceLost = true;
+    this.trailA?.destroy();
+    this.trailB?.destroy();
+    this.agentsBuffer?.destroy();
+    this.paramsBuffer?.destroy();
+    this.beaconsBuffer?.destroy();
+    this.nodesBuffer?.destroy();
+    this.nodeStatsBuffer?.destroy();
+    this.readbackBuffer?.destroy();
+    this.device?.destroy();
   }
 }

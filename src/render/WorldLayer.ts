@@ -53,11 +53,12 @@ export class WorldLayer {
       : scaleId === 4 ? 0xf97316
       : 0xa855f7;
 
-    // 1. Граница мира: светящаяся био-мембрана + подсветка близости игрока
+    // 1. Граница мира: мультяшная био-мембрана с тёмной обводкой + подсветка близости игрока
     this.fxUnder.rect(0, 0, w, h)
-      .stroke({ width: 3.5, color: wallCol, alpha: 0.65 + Math.sin(time * 3) * 0.2 });
+      .stroke({ width: 7, color: 0x160e26, alpha: 0.85 })
+      .stroke({ width: 3.8, color: wallCol, alpha: 0.78 + Math.sin(time * 3) * 0.18 });
     this.fxUnder.rect(-10, -10, w + 20, h + 20)
-      .stroke({ width: 1.5, color: wallCol, alpha: 0.22 });
+      .stroke({ width: 2, color: wallCol, alpha: 0.28 });
 
     const wallWarnDist = 110;
     const segSpan = 140;
@@ -100,79 +101,82 @@ export class WorldLayer {
         .stroke({ width: 1.2, color: wallCol, alpha: 0.3 });
     }
 
-    // 2. Процедурные живые структуры внутри текущей видимости
-    const halfW = (this.screen.width / 2) / (s * cam.zoom) + 120;
-    const halfH = (this.screen.height / 2) / (s * cam.zoom) + 120;
+    // 2. Процедурные живые структуры (только как fallback при отсутствии SVG-биомов v3)
+    const zoomSafe = Math.max(0.05, s * cam.zoom);
+    const halfW = (this.screen.width / 2) / zoomSafe + 120;
+    const halfH = (this.screen.height / 2) / zoomSafe + 120;
     const minX = Math.max(0, cam.x - halfW);
     const maxX = Math.min(w, cam.x + halfW);
     const minY = Math.max(0, cam.y - halfH);
     const maxY = Math.min(h, cam.y + halfH);
 
-    const step = scaleId === 5 ? 130 : 100;
-    const startX = Math.floor(minX / step) * step;
-    const startY = Math.floor(minY / step) * step;
+    if (!this.tex.v3?.biomes) {
+      const step = scaleId === 5 ? 130 : 100;
+      const startX = Math.floor(minX / step) * step;
+      const startY = Math.floor(minY / step) * step;
 
-    for (let gx = startX; gx <= maxX; gx += step) {
-      for (let gy = startY; gy <= maxY; gy += step) {
-        const hVal = Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453;
-        const rnd = hVal - Math.floor(hVal);
-        const rnd2 = ((hVal * 1.33) - Math.floor(hVal * 1.33));
-        const cx = gx + (rnd - 0.5) * (step * 0.6);
-        const cy = gy + (rnd2 - 0.5) * (step * 0.6);
+      for (let gx = startX; gx <= maxX; gx += step) {
+        for (let gy = startY; gy <= maxY; gy += step) {
+          const hVal = Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453;
+          const rnd = hVal - Math.floor(hVal);
+          const rnd2 = ((hVal * 1.33) - Math.floor(hVal * 1.33));
+          const cx = gx + (rnd - 0.5) * (step * 0.6);
+          const cy = gy + (rnd2 - 0.5) * (step * 0.6);
 
-        if (scaleId === 1) {
-          // ПЕРВИЧНАЯ КАПЛЯ: плавающие вакуоли и клеточные пузырьки
-          const pr = 10 + rnd * 16;
-          const pulse = Math.sin(time * 1.8 + rnd * 10) * 2.5;
-          this.fxUnder.circle(cx, cy, pr + pulse)
-            .stroke({ width: 1.2, color: 0x66fcf1, alpha: 0.14 + rnd * 0.08 })
-            .fill({ color: 0x0e6e6b, alpha: 0.04 });
-          this.fxUnder.circle(cx + pulse * 0.4, cy - pulse * 0.4, (pr + pulse) * 0.3)
-            .fill({ color: 0x66fcf1, alpha: 0.1 + rnd * 0.08 });
-        } else if (scaleId === 2) {
-          // КРОВЕНОСНЫЙ ТРАКТ: волокна ткани и эритроциты
-          const rL = 18 + rnd * 24;
-          const ang = rnd * Math.PI + Math.sin(time * 2 + cx * 0.01) * 0.3;
-          this.fxUnder.ellipse(cx, cy, rL, rL * 0.45)
-            .stroke({ width: 1.2, color: 0xff3b5c, alpha: 0.18 + rnd * 0.1 })
-            .fill({ color: 0x5c0e1e, alpha: 0.06 });
-          this.fxUnder.moveTo(cx - Math.cos(ang) * 35, cy - Math.sin(ang) * 35)
-            .lineTo(cx + Math.cos(ang) * 35, cy + Math.sin(ang) * 35)
-            .stroke({ width: 1.0, color: 0xff7b93, alpha: 0.12 });
-        } else if (scaleId === 3) {
-          // ВНУТРЕННИЙ ОКЕАН: светящийся планктон и сифонофоры
-          const pCount = 3 + Math.floor(rnd * 3);
-          const drift = Math.sin(time * 1.2 + cx * 0.02) * 10;
-          for (let p = 0; p < pCount; p++) {
-            const py2 = cy + p * 9 + drift;
-            const px2 = cx + Math.sin(time * 2 + p * 0.8) * 5;
-            this.fxUnder.circle(px2, py2, 2.5)
-              .fill({ color: 0x4d8dff, alpha: 0.28 - p * 0.05 })
-              .stroke({ width: 1, color: 0x9df5ff, alpha: 0.4 - p * 0.06 });
+          if (scaleId === 1) {
+            // ПЕРВИЧНАЯ КАПЛЯ: плавающие вакуоли и клеточные пузырьки
+            const pr = 10 + rnd * 16;
+            const pulse = Math.sin(time * 1.8 + rnd * 10) * 2.5;
+            this.fxUnder.circle(cx, cy, pr + pulse)
+              .stroke({ width: 1.2, color: 0x66fcf1, alpha: 0.14 + rnd * 0.08 })
+              .fill({ color: 0x0e6e6b, alpha: 0.04 });
+            this.fxUnder.circle(cx + pulse * 0.4, cy - pulse * 0.4, (pr + pulse) * 0.3)
+              .fill({ color: 0x66fcf1, alpha: 0.1 + rnd * 0.08 });
+          } else if (scaleId === 2) {
+            // КРОВЕНОСНЫЙ ТРАКТ: волокна ткани и эритроциты
+            const rL = 18 + rnd * 24;
+            const ang = rnd * Math.PI + Math.sin(time * 2 + cx * 0.01) * 0.3;
+            this.fxUnder.ellipse(cx, cy, rL, rL * 0.45)
+              .stroke({ width: 1.2, color: 0xff3b5c, alpha: 0.18 + rnd * 0.1 })
+              .fill({ color: 0x5c0e1e, alpha: 0.06 });
+            this.fxUnder.moveTo(cx - Math.cos(ang) * 35, cy - Math.sin(ang) * 35)
+              .lineTo(cx + Math.cos(ang) * 35, cy + Math.sin(ang) * 35)
+              .stroke({ width: 1.0, color: 0xff7b93, alpha: 0.12 });
+          } else if (scaleId === 3) {
+            // ВНУТРЕННИЙ ОКЕАН: светящийся планктон и сифонофоры
+            const pCount = 3 + Math.floor(rnd * 3);
+            const drift = Math.sin(time * 1.2 + cx * 0.02) * 10;
+            for (let p = 0; p < pCount; p++) {
+              const py2 = cy + p * 9 + drift;
+              const px2 = cx + Math.sin(time * 2 + p * 0.8) * 5;
+              this.fxUnder.circle(px2, py2, 2.5)
+                .fill({ color: 0x4d8dff, alpha: 0.28 - p * 0.05 })
+                .stroke({ width: 1, color: 0x9df5ff, alpha: 0.4 - p * 0.06 });
+            }
+          } else if (scaleId === 4) {
+            // КОНТИНЕНТАЛЬНЫЙ РАЗЛОМ: магматические трещины
+            const crackLen = 25 + rnd * 30;
+            const cAng = rnd * Math.PI * 2;
+            const flick = 0.5 + Math.sin(time * 3 + rnd * 20) * 0.5;
+            this.fxUnder.moveTo(cx, cy)
+              .lineTo(cx + Math.cos(cAng) * crackLen, cy + Math.sin(cAng) * crackLen)
+              .stroke({ width: 2.0, color: 0xff8a3d, alpha: 0.2 * flick });
+            this.fxUnder.circle(cx, cy, 3.5)
+              .fill({ color: 0xffd166, alpha: 0.35 * flick });
+          } else {
+            // ФРАКТАЛ БЕСКОНЕЧНОСТИ: сакральная геометрия
+            const fr = 18 + rnd * 22;
+            const rot = time * 0.4 + rnd * Math.PI;
+            this.fxUnder.circle(cx, cy, fr)
+              .stroke({ width: 1.0, color: 0xa86bff, alpha: 0.18 });
+            const sz = fr * 0.7;
+            this.fxUnder.poly([
+              { x: cx + Math.cos(rot) * sz, y: cy + Math.sin(rot) * sz },
+              { x: cx + Math.cos(rot + Math.PI / 2) * sz, y: cy + Math.sin(rot + Math.PI / 2) * sz },
+              { x: cx + Math.cos(rot + Math.PI) * sz, y: cy + Math.sin(rot + Math.PI) * sz },
+              { x: cx + Math.cos(rot + (Math.PI * 3) / 2) * sz, y: cy + Math.sin(rot + (Math.PI * 3) / 2) * sz },
+            ]).stroke({ width: 1.0, color: 0xc084fc, alpha: 0.14 });
           }
-        } else if (scaleId === 4) {
-          // КОНТИНЕНТАЛЬНЫЙ РАЗЛОМ: магматические трещины
-          const crackLen = 25 + rnd * 30;
-          const cAng = rnd * Math.PI * 2;
-          const flick = 0.5 + Math.sin(time * 3 + rnd * 20) * 0.5;
-          this.fxUnder.moveTo(cx, cy)
-            .lineTo(cx + Math.cos(cAng) * crackLen, cy + Math.sin(cAng) * crackLen)
-            .stroke({ width: 2.0, color: 0xff8a3d, alpha: 0.2 * flick });
-          this.fxUnder.circle(cx, cy, 3.5)
-            .fill({ color: 0xffd166, alpha: 0.35 * flick });
-        } else {
-          // ФРАКТАЛ БЕСКОНЕЧНОСТИ: сакральная геометрия
-          const fr = 18 + rnd * 22;
-          const rot = time * 0.4 + rnd * Math.PI;
-          this.fxUnder.circle(cx, cy, fr)
-            .stroke({ width: 1.0, color: 0xa86bff, alpha: 0.18 });
-          const sz = fr * 0.7;
-          this.fxUnder.poly([
-            { x: cx + Math.cos(rot) * sz, y: cy + Math.sin(rot) * sz },
-            { x: cx + Math.cos(rot + Math.PI / 2) * sz, y: cy + Math.sin(rot + Math.PI / 2) * sz },
-            { x: cx + Math.cos(rot + Math.PI) * sz, y: cy + Math.sin(rot + Math.PI) * sz },
-            { x: cx + Math.cos(rot + (Math.PI * 3) / 2) * sz, y: cy + Math.sin(rot + (Math.PI * 3) / 2) * sz },
-          ]).stroke({ width: 1.0, color: 0xc084fc, alpha: 0.14 });
         }
       }
     }
@@ -181,22 +185,16 @@ export class WorldLayer {
     this.registry.releasePool('biomeMacro');
     if (this.tex.v3?.biomes) {
       let biomeTex: Texture | null = null;
-      let biomeTint = 0x66fcf1;
       if (scaleId === 1) {
         biomeTex = this.tex.v3.biomes.diatomShell;
-        biomeTint = 0x66fcf1;
       } else if (scaleId === 2) {
         biomeTex = this.tex.v3.biomes.capillaryNode;
-        biomeTint = 0xff3b5c;
       } else if (scaleId === 3) {
         biomeTex = this.tex.v3.biomes.bioValve;
-        biomeTint = 0x3b82f6;
       } else if (scaleId === 4) {
         biomeTex = this.tex.v3.biomes.abyssalSpore;
-        biomeTint = 0xf97316;
       } else {
         biomeTex = this.tex.v3.biomes.sacredFractal;
-        biomeTint = 0xa855f7;
       }
 
       if (biomeTex) {
@@ -215,7 +213,7 @@ export class WorldLayer {
             const size = 110 + rnd * 120;
             sp.scale.set(size / 256);
             sp.rotation = time * 0.08 * (rnd > 0.7 ? 1 : -1) + rnd * Math.PI * 2;
-            sp.alpha = 0.22 + rnd * 0.12;
+            sp.alpha = 0.32 + rnd * 0.16;
           }
         }
       }
@@ -253,10 +251,12 @@ export class WorldLayer {
       if (this.tex.v4?.sporeCystMine) {
         this.fxUnder.circle(cy.x, cy.y, cy.r * pulse)
           .fill({ color: armed ? 0x86efac : 0x94a3b8, alpha: armed ? 0.12 : 0.06 })
-          .stroke({ width: armed ? 1.6 : 1.2, color: armed ? 0x39ff14 : 0x94a3b8, alpha: armed ? 0.58 : 0.35 });
+          .stroke({ width: armed ? 2.4 : 1.4, color: 0x160e26, alpha: armed ? 0.65 : 0.35 })
+          .stroke({ width: armed ? 1.6 : 1.2, color: armed ? 0x39ff14 : 0x94a3b8, alpha: armed ? 0.72 : 0.4 });
         const spCy = this.registry.makeSprite('cystMine', armed ? 0xffffff : 0xb0bec5, 'normal', this.tex.v4.sporeCystMine, this.floorLayer);
         spCy.position.set(cy.x, cy.y);
-        spCy.scale.set((cy.r * 2.15 * pulse) / 256);
+        const sq = armed ? Math.sin(time * 7 + cy.y) * 0.08 : 0;
+        spCy.scale.set((cy.r * 2.15 * pulse * (1 + sq)) / 256, (cy.r * 2.15 * pulse * (1 - sq)) / 256);
         spCy.rotation = Math.sin(time * 2 + cy.x) * 0.15;
         spCy.alpha = armed ? 0.96 : 0.48;
       } else {
@@ -274,16 +274,18 @@ export class WorldLayer {
     this.registry.releasePool('auraCilia');
     const aura = state.aura;
     if (!aura) return;
+    const auraPulse = 1 + Math.sin(time * 5.5) * 0.045;
     if (this.tex.v3?.vfx.auraCiliaMembrane) {
       const sp = this.registry.makeSprite('auraCilia', 0xffffff, 'normal', this.tex.v3.vfx.auraCiliaMembrane, this.floorLayer);
       sp.position.set(aura.x, aura.y);
-      sp.scale.set((aura.r * 2.2) / 256);
+      sp.scale.set((aura.r * 2.2 * auraPulse) / 256);
       sp.rotation = time * 0.8;
       sp.alpha = 0.72 + Math.sin(time * 4) * 0.12;
     } else {
-      this.fxUnder.circle(aura.x, aura.y, aura.r)
+      this.fxUnder.circle(aura.x, aura.y, aura.r * auraPulse)
         .fill({ color: 0xff3b5c, alpha: 0.06 })
-        .stroke({ width: 1.5, color: 0xff3b5c, alpha: 0.25 + Math.sin(time * 5) * 0.08 });
+        .stroke({ width: 2.8, color: 0x160e26, alpha: 0.4 })
+        .stroke({ width: 1.6, color: 0xff3b5c, alpha: 0.35 + Math.sin(time * 5) * 0.08 });
     }
   }
 
@@ -368,12 +370,12 @@ export class WorldLayer {
         // Дуга здоровья гнезда с контрастной подложкой
         if (a.hp !== undefined && a.maxHp) {
           const hpFrac = Math.max(0, Math.min(1, a.hp / a.maxHp));
-          const hr = a.r + 8;
+          const hr = a.r + 9;
           this.fxOver.circle(a.x, a.y, hr)
-            .stroke({ width: 4.5, color: 0x040a10, alpha: 0.72 });
+            .stroke({ width: 6.5, color: 0x160e26, alpha: 0.88 });
           this.fxOver.moveTo(a.x + Math.cos(-Math.PI / 2) * hr, a.y + Math.sin(-Math.PI / 2) * hr);
           this.fxOver.arc(a.x, a.y, hr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpFrac)
-            .stroke({ width: 3, color: 0x86efac, alpha: 0.94 });
+            .stroke({ width: 3.8, color: 0x86efac, alpha: 0.98, cap: 'round' });
         }
       }
     }
@@ -382,18 +384,20 @@ export class WorldLayer {
   /** Читаемый статус над башней при захвате, бое или атаке монстров */
   private updateNodeStatus(stTxt: Text, n: NodeView, coreR: number, isRaided: boolean, isContested: boolean, isPlayerIn: boolean): void {
     if (isRaided) {
-      stTxt.text = `! ${Math.max(0, Math.round(n.capture * 100))}%`;
-      stTxt.style.fill = 0xff6b81;
+      const next = `! ${Math.max(0, Math.round(n.capture * 100))}%`;
+      if (stTxt.text !== next) stTxt.text = next;
+      stTxt.tint = 0xff6b81;
       stTxt.visible = true;
       stTxt.position.set(n.x, n.y - coreR - 14);
     } else if (isContested) {
-      stTxt.text = '⚔';
-      stTxt.style.fill = 0xffd166;
+      if (stTxt.text !== '⚔') stTxt.text = '⚔';
+      stTxt.tint = 0xffd166;
       stTxt.visible = true;
       stTxt.position.set(n.x, n.y - coreR - 14);
     } else if (isPlayerIn && n.owner !== 1) {
-      stTxt.text = `${Math.max(0, Math.round(((n.capture + 1) * 0.5) * 100))}%`;
-      stTxt.style.fill = 0x66fcf1;
+      const next = `${Math.max(0, Math.round(((n.capture + 1) * 0.5) * 100))}%`;
+      if (stTxt.text !== next) stTxt.text = next;
+      stTxt.tint = 0x66fcf1;
       stTxt.visible = true;
       stTxt.position.set(n.x, n.y - coreR - 14);
     } else {
@@ -430,32 +434,35 @@ export class WorldLayer {
         .fill({ color: zoneCol, alpha: isPlayerIn ? 0.11 : isRaided ? 0.12 : n.owner === 1 ? 0.07 : 0.045 })
         .stroke({ width: isPlayerIn || isRaided || isContested ? 2.4 : 1.5, color: zoneCol, alpha: isPlayerIn || isRaided ? 0.85 : 0.45 });
 
-      // Кольцо ядра башни
+      // Кольцо ядра башни с мультяшной подложкой
       this.fxOver.circle(n.x, n.y, coreR)
-        .fill({ color: 0x040b12, alpha: 0.72 })
-        .stroke({ width: 1.8, color: coreCol, alpha: 0.85 });
+        .fill({ color: 0x160e26, alpha: 0.88 })
+        .stroke({ width: 3.4, color: 0x160e26, alpha: 0.9 })
+        .stroke({ width: 2.2, color: coreCol, alpha: 0.92 });
 
       // Энергетический поток от игрока при зарядке башни
       if (isPlayerIn && !state.playerDeath) {
         this.fxOver.moveTo(state.player.x, state.player.y).lineTo(n.x, n.y)
-          .stroke({ width: isContested ? 1.5 : 2.6, color: isContested ? 0xffb800 : 0x66fcf1, alpha: 0.72 });
+          .stroke({ width: 4.8, color: 0x160e26, alpha: 0.65, cap: 'round' })
+          .stroke({ width: isContested ? 2.0 : 3.0, color: isContested ? 0xffb800 : 0x66fcf1, alpha: 0.85, cap: 'round' });
       }
       // Тревожное кольцо при попытке монстров отбить башню
       if (isRaided) {
         const warnWave = ((time * 1.6 + i * 0.3) % 1);
         this.fxOver.circle(n.x, n.y, coreR + warnWave * (n.radius - coreR))
-          .stroke({ width: 2.2, color: 0xff3b5c, alpha: (1 - warnWave) * 0.85 });
+          .stroke({ width: 3.8, color: 0x160e26, alpha: (1 - warnWave) * 0.65 })
+          .stroke({ width: 2.4, color: 0xff4d6d, alpha: (1 - warnWave) * 0.9 });
       }
 
       // Дуга прогресса энергии (-1..+1) вокруг ядра башни
       const cf = Math.min(1, Math.abs(n.capture));
       if (cf > 0.01) {
-        const arcR = coreR + 5;
+        const arcR = coreR + 6;
         this.fxOver.circle(n.x, n.y, arcR)
-          .stroke({ width: 3.5, color: 0x050c14, alpha: 0.7 });
+          .stroke({ width: 6.2, color: 0x160e26, alpha: 0.85 });
         this.fxOver.moveTo(n.x + Math.cos(-Math.PI / 2) * arcR, n.y + Math.sin(-Math.PI / 2) * arcR);
         this.fxOver.arc(n.x, n.y, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cf)
-          .stroke({ width: 3.2, color: n.capture >= 0 ? 0x66fcf1 : 0xff3b5c, alpha: 0.94 });
+          .stroke({ width: 3.8, color: n.capture >= 0 ? 0x66fcf1 : 0xff4d6d, alpha: 0.96, cap: 'round' });
       }
 
       // Векторная био-иконка типа узла (полноцветный мультяшный спрайт)
@@ -488,7 +495,13 @@ export class WorldLayer {
       if (!stTxt) {
         stTxt = new Text({
           text: '',
-          style: { fontSize: 10, fontWeight: 'bold', fill: 0xffffff, fontFamily: 'JetBrains Mono, Consolas, monospace' },
+          style: {
+            fontSize: 12,
+            fontWeight: '900',
+            fill: 0xffffff,
+            fontFamily: '"Fredoka", "Nunito", "Rubik", "Segoe UI", sans-serif',
+            stroke: { color: 0x160e26, width: 3.5, join: 'round' },
+          },
         });
         stTxt.anchor.set(0.5);
         this.world.addChild(stTxt);

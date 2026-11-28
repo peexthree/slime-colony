@@ -60,6 +60,7 @@ export class CameraController {
   /** Сброс камеры при рестарте забега */
   reset(): void {
     this.shakeT = 0;
+    this.stage.position.set(0, 0);
     this.world.position.set(0, 0);
     this.world.scale.set(1);
   }

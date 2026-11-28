@@ -69,12 +69,15 @@ export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private voiceBus!: GainNode;
+  private sfxGain!: GainNode;
   private noiseBuf!: AudioBuffer;
   private voices: VoiceEntry[] = [];
   private voiceIdSeq = 0;
   private droneOsc: OscillatorNode | null = null;
   private droneGain: GainNode | null = null;
   private droneLfo: OscillatorNode | null = null;
+  private droneLfoGain: GainNode | null = null;
+  private visibilityHandler: (() => void) | null = null;
   private lastPlay = new Map<string, number>();
   muted = false;
 
@@ -89,10 +92,13 @@ export class Sfx {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.5 * this.sfxVol;
+    this.master.gain.value = this.muted ? 0 : 0.5;
 
     // Мастер-цепочка: все голоса -> voiceBus -> компрессор -> лимитер -> masterGain
     this.voiceBus = this.ctx.createGain();
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = this.sfxVol;
+    this.sfxGain.connect(this.voiceBus);
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.knee.value = 24;
@@ -121,19 +127,30 @@ export class Sfx {
     for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
 
     // Автоматическая пауза/возобновление при скрытии вкладки
-    document.addEventListener('visibilitychange', () => {
+    this.visibilityHandler = () => {
       if (!this.ctx) return;
       if (document.hidden) {
         if (this.ctx.state === 'running') void this.ctx.suspend();
       } else {
-        if (this.ctx.state === 'suspended' && !this.muted) void this.ctx.resume();
+        if (this.ctx.state === 'suspended' && !this.muted) {
+          void this.ctx.resume().then(() => {
+            if (this.bgmActive && this.bgmTimer === null) this.scheduleBgmLoop();
+          });
+        }
       }
-    });
+    };
+    document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.5 * this.sfxVol;
+    if (this.ctx) {
+      this.master.gain.setValueAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime);
+      if (!this.muted && this.bgmActive && this.bgmTimer === null) {
+        this.nextNoteTime = this.ctx.currentTime + 0.05;
+        this.scheduleBgmLoop();
+      }
+    }
     return this.muted;
   }
 
@@ -159,6 +176,10 @@ export class Sfx {
       const i = this.voices.indexOf(entry);
       if (i >= 0) this.voices.splice(i, 1);
       src.onended = null;
+      try {
+        src.disconnect();
+        gain.disconnect();
+      } catch {}
     };
   }
 
@@ -199,7 +220,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
     this.env(g, t0, 0.006, peak, dur);
     o.connect(g);
-    g.connect(this.voiceBus);
+    g.connect(this.sfxGain);
     o.start(t0);
     o.stop(t0 + dur + 0.08);
     this.trackVoice(o, g, t0, false);
@@ -220,7 +241,7 @@ export class Sfx {
     this.env(g, t0, 0.004, peak, dur);
     src.connect(f);
     f.connect(g);
-    g.connect(this.voiceBus);
+    g.connect(this.sfxGain);
     src.start(t0);
     src.stop(t0 + dur + 0.08);
     this.trackVoice(src, g, t0, true);
@@ -361,14 +382,19 @@ export class Sfx {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.075, t + 0.5);
       o.connect(g);
-      g.connect(this.voiceBus);
+      g.connect(this.sfxGain);
       o.start(t);
       lfo.start(t);
       this.droneOsc = o;
       this.droneGain = g;
       this.droneLfo = lfo;
+      this.droneLfoGain = lfoG;
     } else if (!on && this.droneOsc && this.droneGain) {
       const t = this.ctx.currentTime;
+      if (this.droneLfoGain) {
+        try { this.droneLfoGain.disconnect(); } catch {}
+        this.droneLfoGain = null;
+      }
       this.droneGain.gain.cancelScheduledValues(t);
       this.droneGain.gain.setValueAtTime(Math.max(0.0001, this.droneGain.gain.value), t);
       this.droneGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
@@ -465,8 +491,8 @@ export class Sfx {
 
   setSfxVolume(ratio: number): void {
     this.sfxVol = Math.max(0, Math.min(1, ratio));
-    if (this.master && this.ctx && !this.muted) {
-      this.master.gain.setValueAtTime(0.5 * this.sfxVol, this.ctx.currentTime);
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setValueAtTime(this.sfxVol, this.ctx.currentTime);
     }
   }
 
@@ -491,8 +517,12 @@ export class Sfx {
   }
 
   private scheduleBgmLoop(): void {
-    if (!this.bgmActive || !this.ctx) return;
+    if (!this.bgmActive || !this.ctx || this.muted || this.ctx.state !== 'running') {
+      this.bgmTimer = null;
+      return;
+    }
     const now = this.ctx.currentTime;
+    if (now - this.nextNoteTime > 0.5) this.nextNoteTime = now;
     while (this.nextNoteTime < now + 0.25) {
       this.playBgmStep(this.nextNoteTime);
       const bpm = this.bgmBoss ? 135 : 95 + (this.bgmScaleId - 1) * 8;
@@ -501,6 +531,19 @@ export class Sfx {
       this.bgmStep = (this.bgmStep + 1) % 32;
     }
     this.bgmTimer = window.setTimeout(() => this.scheduleBgmLoop(), 40);
+  }
+
+  dispose(): void {
+    this.stopBgm();
+    this.setTailDrone(false);
+    if (this.visibilityHandler) {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+    if (this.ctx) {
+      void this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
   }
 
   private playBgmStep(t: number): void {

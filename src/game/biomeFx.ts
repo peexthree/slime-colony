@@ -168,14 +168,22 @@ export function biomeEnemySpeedMul(ctx: Ctx, x: number): number {
   return 1;
 }
 
+const flowScratch = { x: 0, y: 0 };
+const windScratch = { x: 0, y: 0 };
+
 /** Дрейф врага течением: доля от его текущей скорости по пульсу конвекции */
 export function biomeEnemyFlow(ctx: Ctx, eSpeed: number): { x: number; y: number } {
   const cfg = biomeFxCfg(ctx);
   const st = fxOf(ctx);
-  if (!cfg || !st || cfg.kind !== 'flow') return { x: 0, y: 0 };
+  if (!cfg || !st || cfg.kind !== 'flow') {
+    flowScratch.x = 0; flowScratch.y = 0;
+    return flowScratch;
+  }
   const p = flowPulseAt(st.time, cfg.pulseHz);
   const a = rotAngleAt(st.time, cfg.rotPeriod);
-  return { x: Math.cos(a) * eSpeed * cfg.enemyFrac * p, y: Math.sin(a) * eSpeed * cfg.enemyFrac * p };
+  flowScratch.x = Math.cos(a) * eSpeed * cfg.enemyFrac * p;
+  flowScratch.y = Math.sin(a) * eSpeed * cfg.enemyFrac * p;
+  return flowScratch;
 }
 
 /** Темп гашения отброса: на скользкой шкале затухает в kbDecayMul раз медленнее */
@@ -191,11 +199,19 @@ export function biomeKbDecayRate(ctx: Ctx, baseRate: number): number {
 export function biomeOrbWindAccel(ctx: Ctx): { x: number; y: number } {
   const cfg = biomeFxCfg(ctx);
   const st = fxOf(ctx);
-  if (!cfg || !st || cfg.kind !== 'wind') return { x: 0, y: 0 };
+  if (!cfg || !st || cfg.kind !== 'wind') {
+    windScratch.x = 0; windScratch.y = 0;
+    return windScratch;
+  }
   const env = gustEnvelopeAt(st.time, cfg.gustPeriod, cfg.gustDur);
-  if (env <= 0) return { x: 0, y: 0 };
+  if (env <= 0) {
+    windScratch.x = 0; windScratch.y = 0;
+    return windScratch;
+  }
   const a = rotAngleAt(st.time, cfg.rotPeriod);
-  return { x: Math.cos(a) * cfg.orbAccel * env, y: Math.sin(a) * cfg.orbAccel * env };
+  windScratch.x = Math.cos(a) * cfg.orbAccel * env;
+  windScratch.y = Math.sin(a) * cfg.orbAccel * env;
+  return windScratch;
 }
 
 // ---------- Сигналы для HUD и рендера ----------

@@ -128,7 +128,7 @@ export class PixiOverlay {
     this.worldLayer.updateNeuralLinks(state, time);
 
     // Игрок: хвост, шлейф рывка, тело, органы морфологии
-    this.player.updateTail(state, time);
+    this.player.updateTail(state, time, this.vfx.getTailStrikePulse());
     this.vfx.updateDashTrail(state, dt);
     this.player.updateBody(state, time);
     this.player.updateOrgans(state, time);
@@ -143,6 +143,7 @@ export class PixiOverlay {
     this.vfx.updateDamageNumbers(dt);
     this.vfx.updatePolys(dt);
     this.vfx.updateMandibles(state);
+    this.vfx.updateTailKills(dt);
     this.vfx.updateRadar(state, time);
     this.vfx.updateSnowParallax(state, time);
   }
@@ -160,6 +161,11 @@ export class PixiOverlay {
   /** Пятно био-крови на месте смерти */
   spawnSplat(x: number, y: number, color: number): void {
     this.vfx.spawnSplat(x, y, color);
+  }
+
+  /** Анимация казни/укола кончиком хвоста по жертве */
+  spawnTailKill(tipX: number, tipY: number, tx: number, ty: number, r = 16, color = 0x66fcf1): void {
+    this.vfx.spawnTailKill(tipX, tipY, tx, ty, r, color);
   }
 
   /** Всплывающая цифра урона над врагом */
@@ -182,5 +188,11 @@ export class PixiOverlay {
     this.fxUnder.clear();
     this.organLayer.clear();
     this.fxOver.clear();
+  }
+
+  /** Освобождение ресурсов PixiJS и текстур */
+  destroy(): void {
+    this.tex?.glow?.destroy(true);
+    this.app?.destroy(true, { children: true, texture: true });
   }
 }

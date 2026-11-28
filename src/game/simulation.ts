@@ -106,6 +106,11 @@ export function stepSimulation(ctx: Ctx, fixedDt: number, nowSec: number, arcs: 
   updateBiomeFx(ctx, dt, nowSec);
   // Игрок: ввод, движение, рывок, хвост, голод, кольцо, нестабильность
   stepPlayer(ctx, dt);
+  if (ctx.player.hp <= 0 || ctx.dying || ctx.gameOver) {
+    if (ctx.player.hp <= 0) beginDeathSequence(ctx);
+    updateHud(ctx);
+    return dt;
+  }
   // Биомасса шкалы созрела - пробуждается Титан масштаба
   maybeSpawnTitan(ctx);
   // Боссы, инкубатор, элиты, спавн-таблица, режиссёр волн
@@ -114,22 +119,38 @@ export function stepSimulation(ctx: Ctx, fixedDt: number, nowSec: number, arcs: 
   buildHash(ctx);
   // Аномалии чашки Петри: спавн + жизненный цикл
   stepAnomalies(ctx, dt, () => runRng(ctx));
+  if (ctx.player.hp <= 0 || ctx.dying || ctx.gameOver) {
+    if (ctx.player.hp <= 0) beginDeathSequence(ctx);
+    updateHud(ctx);
+    return dt;
+  }
   // Набеги монстров на оставленные без охраны био-башни
   stepNodeRaids(ctx, dt);
   // Враги: погоня, рейды, расталкивание, контактный урон, навыки
   stepEnemies(ctx, dt);
+  if (ctx.player.hp <= 0 || ctx.dying || ctx.gameOver) {
+    if (ctx.player.hp <= 0) beginDeathSequence(ctx);
+    updateHud(ctx);
+    return dt;
+  }
   // Хвост-хлыст: урон по траектории
   stepTailWhip(ctx, dt);
+  if (ctx.player.hp <= 0 || ctx.dying || ctx.gameOver) {
+    if (ctx.player.hp <= 0) beginDeathSequence(ctx);
+    updateHud(ctx);
+    return dt;
+  }
   // Оружия: шипы, снаряды, орбиты, нова, аура, жвала, цисты
   stepWeapons(ctx, dt, arcs);
+  if (ctx.player.hp <= 0 || ctx.dying || ctx.gameOver) {
+    if (ctx.player.hp <= 0) beginDeathSequence(ctx);
+    updateHud(ctx);
+    return dt;
+  }
   // Сферы ДНК: магнит, консолидация, резонанс
   stepSouls(ctx, dt);
   // Уровень и окно апгрейдов
   maybeLevelUp(ctx);
-  // Смерть игрока: медленный разрыв клетки
-  if (ctx.player.hp <= 0) {
-    beginDeathSequence(ctx);
-  }
   // Physarum живёт вместе с игроком + захват башен + пси-лазеры
   stepPhysarumBridge(ctx, dt, nowSec, lasers);
   // HUD-синк
@@ -294,6 +315,7 @@ function stepPhysarumBridge(ctx: Ctx, dt: number, _nowSec: number, lasers: typeo
   // при фактической смене размера (вызов с текущим размером - no-op внутри
   // бэкенда, заодно лечит рассинхрон после пересоздания сима на device lost).
   // Headless-мок без setResolution защищён typeof-проверкой.
+  if (ctx.simTime < simResCheckT) simResCheckT = -1;
   if (ctx.simTime - simResCheckT >= SIM_RES_CHECK_PERIOD) {
     simResCheckT = ctx.simTime;
     const target = pickSimResolution(

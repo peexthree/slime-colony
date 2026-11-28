@@ -319,6 +319,11 @@ export class PetriRadar {
     ctx.restore(); // Снятие клип-маски
 
     // 7. Обновление бейджа радара
+    if (this.blipPings.size > 300) {
+      for (const [k, v] of this.blipPings) {
+        if (v <= 0) this.blipPings.delete(k);
+      }
+    }
     if (this.badge) {
       const textTarget = this.badge.querySelector('#radar-badge-text') ?? this.badge;
       if (hasTitan) {
@@ -338,5 +343,18 @@ export class PetriRadar {
         this.badge.style.textShadow = '0 0 6px rgba(0, 255, 157, 0.6)';
       }
     }
+  }
+
+  reset(): void {
+    this.blipPings.clear();
+    this.sweepAngle = 0;
+  }
+
+  destroy(): void {
+    this.reset();
+    this.canvas = null;
+    this.ctx = null;
+    this.badge = null;
+    this.sweepEl = null;
   }
 }

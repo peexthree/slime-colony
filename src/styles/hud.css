@@ -30,14 +30,15 @@
   .panel {
     background: var(--panel);
     backdrop-filter: blur(10px);
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 4px 0 rgba(12, 8, 22, 0.85);
     padding: 8px 13px;
     font-size: 12px;
     display: flex;
     gap: 12px;
     align-items: center;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
   }
 
   .panel .label { color: var(--text-dim); font-size: 10.5px; font-weight: 600; }

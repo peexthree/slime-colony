@@ -196,7 +196,7 @@ export function createJoystick(stage: HTMLElement, canvas: HTMLCanvasElement): J
   };
 
   const CALL_DOWN_GLOW =
-    'box-shadow:0 0 26px rgba(170,80,255,0.8), inset 0 0 16px rgba(170,80,255,0.5)';
+    '0 0 26px rgba(170,80,255,0.8), inset 0 0 16px rgba(170,80,255,0.5)';
 
   const onCallDown = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') return;
@@ -211,7 +211,7 @@ export function createJoystick(stage: HTMLElement, canvas: HTMLCanvasElement): J
   };
 
   const DASH_DOWN_GLOW =
-    'box-shadow:0 0 26px rgba(102,252,241,0.85), inset 0 0 16px rgba(102,252,241,0.5)';
+    '0 0 26px rgba(102,252,241,0.85), inset 0 0 16px rgba(102,252,241,0.5)';
 
   const onDashDown = (e: PointerEvent): void => {
     if (e.pointerType !== 'touch') return;

@@ -44,16 +44,20 @@ export function loadSettings(): SettingsData {
   try {
     const raw = localStorage.getItem('lumivore_settings_v1');
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        screenFlashes: parsed.screenFlashes ?? 'soft',
-        cameraShake: parsed.cameraShake ?? 'subtle',
-        microParallax: parsed.microParallax ?? true,
-        bgmVolume: parsed.bgmVolume ?? 60,
-        sfxVolume: parsed.sfxVolume ?? 80,
-        muted: parsed.muted === true,
-        quality: parsed.quality ?? 'medium',
-      };
+      const p = JSON.parse(raw) as Record<string, unknown>;
+      if (p && typeof p === 'object' && !Array.isArray(p)) {
+        const bgm = typeof p.bgmVolume === 'number' && Number.isFinite(p.bgmVolume) ? Math.max(0, Math.min(100, p.bgmVolume)) : 60;
+        const sfx = typeof p.sfxVolume === 'number' && Number.isFinite(p.sfxVolume) ? Math.max(0, Math.min(100, p.sfxVolume)) : 80;
+        return {
+          screenFlashes: p.screenFlashes === 'soft' || p.screenFlashes === 'off' ? p.screenFlashes : 'soft',
+          cameraShake: p.cameraShake === 'full' || p.cameraShake === 'subtle' || p.cameraShake === 'off' ? p.cameraShake : 'subtle',
+          microParallax: typeof p.microParallax === 'boolean' ? p.microParallax : true,
+          bgmVolume: bgm,
+          sfxVolume: sfx,
+          muted: p.muted === true,
+          quality: p.quality === 'high' || p.quality === 'medium' || p.quality === 'low' ? p.quality : 'medium',
+        };
+      }
     }
   } catch {}
   return defaultSettings();
@@ -88,12 +92,21 @@ export function exportSave(ctx: Ctx): void {
 /** Импорт бэкапа: перезаписывает ключи прогресса и перерисовывает все мета-экраны */
 export async function importSave(ctx: Ctx, file: File): Promise<void> {
   try {
-    const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+    const parsed = JSON.parse(await file.text()) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid save format');
+    }
+    const obj = parsed as Record<string, unknown>;
     for (const k of SAVE_KEYS) {
-      if (k in parsed && parsed[k] !== undefined) {
-        localStorage.setItem(k, typeof parsed[k] === 'string' ? parsed[k] as string : JSON.stringify(parsed[k]));
+      if (k in obj && obj[k] !== undefined) {
+        const val = obj[k];
+        if (typeof val !== 'object' && typeof val !== 'string') continue;
+        localStorage.setItem(k, typeof val === 'string' ? val : JSON.stringify(val));
       }
     }
+    ctx.settings = loadSettings();
+    ctx.svc.sfx.setBgmVolume(ctx.settings.bgmVolume / 100);
+    ctx.svc.sfx.setSfxVolume(ctx.settings.sfxVolume / 100);
     renderBiolab(ctx);
     renderCodex(ctx);
     renderAchievements(ctx);
