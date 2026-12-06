@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020304" />
+  <meta name="description" content="Политика приватности игры LUMIVORE // THE LIVING FRACTAL." />
+  <title>Политика приватности — LUMIVORE</title>
+  <link rel="icon" href="/icons/lumivore-icon.ico" sizes="32x32" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 15%, rgba(102, 252, 241, 0.08), transparent 45%), #020304;
+      color: #eaf4f8;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1.65;
+      display: flex;
+      flex-direction: column;
+    }
+    header, main, footer {
+      width: min(92vw, 760px);
+      margin: 0 auto;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 24px 0 12px;
+      font-size: 13px;
+    }
+    nav a, footer a {
+      color: #66fcf1;
+      text-decoration: none;
+    }
+    nav a:hover, footer a:hover { text-decoration: underline; }
+    main {
+      flex: 1;
+      padding: 20px 0 40px;
+    }
+    .card {
+      background: rgba(11, 18, 25, 0.86);
+      border: 1px solid rgba(102, 252, 241, 0.24);
+      border-radius: 12px;
+      padding: 28px 24px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: #84fff7;
+      letter-spacing: 0.04em;
+    }
+    .updated {
+      margin: 0 0 22px;
+      font-size: 12px;
+      color: #8da6b2;
+    }
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 15px;
+      color: #66fcf1;
+    }
+    p, li {
+      font-size: 13px;
+      color: #cfe0e8;
+    }
+    ul { padding-left: 20px; }
+    footer {
+      padding: 18px 0 28px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      color: #8da6b2;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Навигация">
+      <a href="/">← Вернуться в игру</a>
+      <a href="/terms">Условия использования</a>
+      <a href="/contact">Связаться</a>
+    </nav>
+  </header>
+  <main>
+    <article class="card">
+      <h1>Политика приватности</h1>
+      <p class="updated">LUMIVORE // THE LIVING FRACTAL · Обновлено: 2026-12-07</p>
+
+      <h2>1. Какие данные обрабатываются</h2>
+      <p>LUMIVORE — полностью клиентская браузерная игра. Мы не требуем регистрации, не собираем персональные данные (имя, email, телефон, платёжные реквизиты) и не используем рекламные трекеры.</p>
+
+      <h2>2. Локальное хранилище браузера</h2>
+      <p>Игровой прогресс (рекорды, улучшения Биолаба, открытые записи Кодекса, достижения и настройки звука/графики) сохраняется исключительно локально на вашем устройстве в <code>localStorage</code> и кэше Service Worker для работы офлайн.</p>
+
+      <h2>3. Сторонние запросы</h2>
+      <ul>
+        <li><strong>Google Fonts</strong> — загрузка шрифта JetBrains Mono для интерфейса.</li>
+        <li><strong>AppSeal</strong> — отображение значка проверки безопасности в главном меню.</li>
+        <li><strong>Vercel</strong> — хостинг статических файлов приложения.</li>
+      </ul>
+
+      <h2>4. Удаление данных</h2>
+      <p>Вы можете в любой момент очистить сохранённый прогресс через настройки игры или очистив данные сайта в настройках вашего браузера.</p>
+
+      <h2>5. Контакты</h2>
+      <p>По вопросам приватности можно обратиться через страницу <a href="/contact">контактов</a>.</p>
+    </article>
+  </main>
+  <footer>
+    <span>LUMIVORE // THE LIVING FRACTAL</span>
+    <span><a href="/">Главная</a> · <a href="/terms">Условия</a> · <a href="/contact">Связаться</a></span>
+  </footer>
+</body>
+</html>

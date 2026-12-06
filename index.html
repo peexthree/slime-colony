@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#020304" />
+  <meta name="description" content="LUMIVORE: THE LIVING FRACTAL — биоэволюционный WebGPU-рогалик. Управляй колонией Physarum, поглощай ДНК, эволюционируй и побеждай титанов масштаба прямо в браузере." />
+  <link rel="canonical" href="https://slime-colony.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://slime-colony.vercel.app/" />
+  <meta property="og:title" content="LUMIVORE // THE LIVING FRACTAL" />
+  <meta property="og:description" content="Биоэволюционный WebGPU-рогалик: симуляция слизевика Physarum в реальном времени, ДНК-матрица и 15 масштабов эволюции." />
+  <meta property="og:image" content="https://slime-colony.vercel.app/assets/menu/menu-keyart.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LUMIVORE // THE LIVING FRACTAL" />
+  <meta name="twitter:description" content="Биоэволюционный WebGPU-рогалик: симуляция слизевика Physarum в реальном времени, ДНК-матрица и 15 масштабов эволюции." />
+  <meta name="twitter:image" content="https://slime-colony.vercel.app/assets/menu/menu-keyart.webp" />
   <!-- Манифест и ссылка на него добавляются автоматически vite-plugin-pwa (manifest.webmanifest) -->
   <title>LUMIVORE // THE LIVING FRACTAL</title>
   <link rel="icon" href="/icons/lumivore-icon.ico" sizes="32x32" />
@@ -23,7 +34,7 @@
   <!-- SVG-спрайт иконок и статические экраны-модалки перенесены в src/ui/screens/*.ts:
        injectScreens() из main.ts вставляет их в DOM синхронно ДО initDom().
        Плейсхолдеры-слоты ниже задают исходное место блоков и удаляются после вставки. -->
-  <div id="stage" data-phase="menu">
+  <main id="stage" data-phase="menu">
     <canvas id="gpu-canvas"></canvas>
     <canvas id="bloom-canvas" width="960" height="540"></canvas>
     <canvas id="pixi-canvas"></canvas>
@@ -149,7 +160,7 @@
           <div id="menu-record-badge" class="menu-record"><svg class="inline-card-ico" viewBox="0 0 32 32" aria-hidden="true"><use href="#ico-record-badge"/></svg> <span id="menu-record-text">РЕКОРД: 00:00 · ЗАБЕГОВ 0 · ОЧКИ: 0</span></div>
         </div>
 
-        <div class="menu-btn-group">
+        <nav class="menu-btn-group" aria-label="Главное меню">
           <button id="intro-start" class="primary-btn" type="button">
             <svg viewBox="0 0 32 32" aria-hidden="true"><use href="#ico-play"/></svg>
             <span id="start-btn-label">НАЧАТЬ ЗАБЕГ</span>
@@ -181,7 +192,7 @@
               <span>НАСТРОЙКИ</span>
             </button>
           </div>
-        </div>
+        </nav>
 
         <div class="menu-controls-strip">
           <div class="ctrl-chip"><span class="key" id="ctrl-k-mouse">МЫШЬ</span> <span class="action" id="ctrl-a-aim">НАВЕДЕНИЕ</span></div>
@@ -206,6 +217,13 @@
             decoding="async"
           />
         </a>
+        <footer class="menu-legal-footer" aria-label="Правовая информация и контакты">
+          <a href="/privacy">Политика приватности</a>
+          <span aria-hidden="true">·</span>
+          <a href="/terms">Условия использования</a>
+          <span aria-hidden="true">·</span>
+          <a href="/contact">Связаться</a>
+        </footer>
       </div>
     </div>
 
@@ -248,7 +266,7 @@
     <div class="corner-deco br" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#ico-corner-frame"/></svg></div>
     <div id="scanlines" aria-hidden="true"></div>
     <div id="vignette" aria-hidden="true"></div>
-  </div>
+  </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

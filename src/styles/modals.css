@@ -318,6 +318,28 @@
     object-fit: contain;
     border-radius: 7px;
   }
+  .menu-legal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 10px;
+    margin-top: 2px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+  }
+  .menu-legal-footer a {
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: color 0.18s ease;
+  }
+  .menu-legal-footer a:hover,
+  .menu-legal-footer a:focus-visible {
+    color: #84fff7;
+    text-decoration: underline;
+    outline: none;
+  }
   .ctrl-chip { font-size: 10px; letter-spacing: 0.05em; color: var(--text-dim); display: flex; align-items: center; gap: 4px; }
   .ctrl-chip .key {
     color: #84fff7;

@@ -28,6 +28,7 @@ export default defineConfig({
       // SW обновляется автоматически: при следующей загрузке страницы
       // новый precache-манифест подхватывается без UI-диалогов.
       registerType: 'autoUpdate',
+      injectRegister: 'script-defer',
       // Иконка PWA и другие некэшируемые по хэшу ассеты должны попасть в precache.
       includeAssets: ['icons/lumivore-icon.svg'],
       // Манифест перенесён сюда из public/manifest.json (теперь плагин
@@ -59,8 +60,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // SPA-fallback: любые навигации отдаём index.html из precache.
+        // SPA-fallback: любые навигации отдаём index.html из precache, кроме статических страниц.
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/privacy/, /^\/terms/, /^\/contact/],
         // Precache всех хэшируемых бандлов Vite + статических ассетов.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Старые кэши (в т.ч. 'lumivore-cache-v2' от ручного sw.js) удаляются
