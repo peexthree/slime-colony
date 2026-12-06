@@ -2,6 +2,7 @@
 // Создаёт слои и загружает текстуры, весь рисунок делегируют модули из src/render:
 // CameraController, PlayerRenderer, EnemyRenderer, VfxLayer, WorldLayer.
 // Публичный API не изменился: init/render/reset, spawn-методы и геттеры экрана.
+import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics } from 'pixi.js';
 import {
   loadBiopunkTextures,
