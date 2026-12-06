@@ -300,6 +300,24 @@
     border-top: 1px solid rgba(255, 255, 255, 0.12);
     width: 100%;
   }
+  .menu-appseal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 6px;
+    opacity: 0.92;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .menu-appseal:hover {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+  .menu-appseal img {
+    height: 36px;
+    width: auto;
+    object-fit: contain;
+    border-radius: 7px;
+  }
   .ctrl-chip { font-size: 10px; letter-spacing: 0.05em; color: var(--text-dim); display: flex; align-items: center; gap: 4px; }
   .ctrl-chip .key {
     color: #84fff7;
