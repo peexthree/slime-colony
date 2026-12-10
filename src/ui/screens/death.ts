@@ -18,7 +18,7 @@ export function deathScreen(): string {
           <p id="modal-sub"></p>
           <div id="death-cause" class="death-cause" hidden></div>
         </div>
-        <div class="death-body">
+        <div class="death-body" tabindex="0">
           <div id="death-stats"></div>
           <canvas id="portrait-canvas" width="1280" height="720"></canvas>
         </div>

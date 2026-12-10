@@ -241,10 +241,79 @@ void main() {
     col += vec3(0.55, 0.65, 0.8) * ((sh - 0.997) / 0.003) * 0.5 * tw;
   }
 
-  // Живой фон биома: универсальная конвекция среды в тоне локации
-  float drift = (0.5 + 0.5 * sin(px.x * 0.020 + uTime * 0.40))
-              * (0.5 + 0.5 * sin(px.y * 0.027 - uTime * 0.30));
-  col += bgPalette(uScaleId) * (0.4 + 0.8 * drift) * 1.2;
+  // Живой фон биома: те же 15 узоров, что в WGSL (physarum.wgsl), один в один
+  if (uScaleId < 1.5) {
+    // 1 Капля: медленные конвекционные облака жижи
+    float drift = (0.5 + 0.5 * sin(px.x * 0.020 + uTime * 0.40))
+      * (0.5 + 0.5 * sin(px.y * 0.027 - uTime * 0.30));
+    col += vec3(0.02, 0.10, 0.13) * (0.4 + 0.8 * drift);
+  } else if (uScaleId > 1.5 && uScaleId < 2.5) {
+    // 2 Агар-матрица: колониальные кольца культуры
+    float d = distance(px, uSimSize * 0.5);
+    float ring = 0.5 + 0.5 * sin(d * 0.055 - uTime * 0.9);
+    col += vec3(0.10, 0.22, 0.06) * (0.25 + 0.55 * ring);
+  } else if (uScaleId > 2.5 && uScaleId < 3.5) {
+    // 3 Кровеносный тракт: пульсирующие ленты ткани
+    float band = 0.5 + 0.5 * sin(px.y * 0.045 + sin(px.x * 0.020 + uTime * 0.6) * 2.0);
+    col += vec3(0.30, 0.045, 0.09) * (0.25 + 0.40 * band);
+  } else if (uScaleId > 3.5 && uScaleId < 4.5) {
+    // 4 Лимфа: медленные белёсые реки к фильтрам
+    float river = 0.5 + 0.5 * sin(px.x * 0.018 + sin(px.y * 0.030 + uTime * 0.5) * 2.2);
+    col += vec3(0.16, 0.20, 0.22) * (0.25 + 0.45 * river);
+  } else if (uScaleId > 4.5 && uScaleId < 5.5) {
+    // 5 Внутренний океан: течения светящегося планктона
+    float sw = sin(px.x * 0.030 + sin(px.y * 0.040 + uTime * 0.5) * 2.5 - uTime * 0.7);
+    col += vec3(0.03, 0.15, 0.32) * (0.30 + 0.35 * sw);
+  } else if (uScaleId > 5.5 && uScaleId < 6.5) {
+    // 6 Костный лабиринт: хрящевые арки и тени остова
+    float arch = max(
+      0.5 + 0.5 * sin(px.x * 0.022),
+      0.5 + 0.5 * sin(px.y * 0.028 + uTime * 0.4)
+    );
+    col += vec3(0.16, 0.16, 0.19) * (0.30 + 0.40 * arch);
+  } else if (uScaleId > 6.5 && uScaleId < 7.5) {
+    // 7 Синаптическая пустошь: вспышки нейро-узлов
+    vec2 cellId = floor(px / 26.0);
+    float spark = pow(hash21(cellId + floor(uTime * 1.5)), 12.0);
+    col += vec3(0.35, 0.22, 0.65) * spark * 2.2;
+  } else if (uScaleId > 7.5 && uScaleId < 8.5) {
+    // 8 Выдох: поднимающиеся потоки тёплого воздуха
+    float wisp = (0.5 + 0.5 * sin(px.x * 0.045 + uTime * 0.8))
+      * (0.5 + 0.5 * sin(px.y * 0.020 - uTime * 0.6));
+    col += vec3(0.24, 0.17, 0.05) * (0.30 + 0.50 * wisp);
+  } else if (uScaleId > 8.5 && uScaleId < 9.5) {
+    // 9 Грибные тайги: дышащие колоны спор
+    float spore = (0.5 + 0.5 * sin(px.x * 0.075 + sin(px.y * 0.018 - uTime * 0.5) * 2.0));
+    col += vec3(0.05, 0.26, 0.14) * (0.30 + 0.45 * spore);
+  } else if (uScaleId > 9.5 && uScaleId < 10.5) {
+    // 10 Ржавые дюны: ползучие гребни окиси
+    float dune = 0.5 + 0.5 * sin(px.x * 0.020 + sin(px.y * 0.016 + uTime * 0.3) * 3.0);
+    col += vec3(0.26, 0.12, 0.03) * (0.25 + 0.45 * dune);
+  } else if (uScaleId > 10.5 && uScaleId < 11.5) {
+    // 11 Разлом: мерцающие магмовые жилы
+    vec2 cellId = floor(px / 22.0);
+    float vein = pow(hash21(cellId), 14.0);
+    float flick = 0.6 + 0.4 * sin(uTime * 2.2 + hash21(cellId + 7.0) * 40.0);
+    col += vec3(0.50, 0.18, 0.03) * vein * flick * 3.0;
+  } else if (uScaleId > 11.5 && uScaleId < 12.5) {
+    // 12 Полярный щит: трещины льда и северное мерцание
+    float crack = pow(hash21(floor(px / 30.0)), 9.0);
+    float shiver = 0.6 + 0.4 * sin(uTime * 1.4 + px.y * 0.02);
+    col += vec3(0.12, 0.26, 0.36) * crack * shiver * 2.0;
+  } else if (uScaleId > 12.5 && uScaleId < 13.5) {
+    // 13 Небесный планктон: парящие живые облака
+    float mote = pow(hash21(floor(px / 40.0) + vec2(floor(uTime * 0.4), 0.0)), 8.0);
+    col += vec3(0.10, 0.30, 0.34) * mote * 1.6;
+  } else if (uScaleId > 13.5 && uScaleId < 14.5) {
+    // 14 Ионосфера: авроральные занавеси
+    float curtain = 0.5 + 0.5 * sin(px.y * 0.045 + uTime * 1.2 + sin(px.x * 0.012) * 3.5);
+    col += vec3(0.20, 0.10, 0.30) * (0.25 + 0.55 * curtain);
+  } else {
+    // 15 Фрактал: расходящиеся кольца бесконечности
+    float rr = distance(px, uSimSize * 0.5);
+    float ring = 0.5 + 0.5 * sin(rr * 0.09 - uTime * 1.6);
+    col += vec3(0.15, 0.07, 0.33) * (0.20 + 0.65 * ring);
+  }
 
   // Био-штаммы Physarum: люминесцентное поле игрока и токсичное поле врага
   float pDensity = strain.r;

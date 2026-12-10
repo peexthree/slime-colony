@@ -7,6 +7,15 @@ import { RenderState, RenderTextures } from './views';
 import { SpritePoolRegistry } from './SpritePool';
 import { HybridOverlays } from './HybridOverlays';
 
+/** Смешение двух tint-цветов: текстуры ядра/позвонков теперь нейтральные
+ *  (бело-серые), тело игрока красится тонировкой формы шкалы к мятному */
+function mixTint(a: number, b: number, t: number): number {
+  const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+  const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+  const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+  return (r << 16) | (g << 8) | bl;
+}
+
 /** Цвета хвоста по состоянию ресурса: здоровый циан -> жёлтый -> красный */
 const TAIL_PALETTES: Record<'ok' | 'low' | 'crit', [number, number]> = {
   ok: [0x66fcf1, 0x9df5ff],
@@ -107,13 +116,14 @@ export class PlayerRenderer {
           .stroke({ width: 1.4, color: tc1, alpha: alpha * 0.4 });
       }
 
+      const formTint = state.morph ? mixTint(SCALES[state.morph.scaleId - 1].glow, 0x7dffb0, 0.4) : 0xeafffb;
       const segTint = isDying
         ? 0xff5c77
         : state.tailState === 'crit'
           ? ((i / step) % 2 === 0 ? 0xffa6b8 : 0xffd0d8)
           : state.tailState === 'low'
             ? 0xfff0b3
-            : 0xffffff;
+            : ((i / step) % 2 === 0 ? formTint : mixTint(formTint, 0xffffff, 0.25));
 
       if (i === 0 && this.tex.v3?.tail.tailStinger) {
         // Кончик хвоста: мультяшное ядовитое жало (делает выпад при казни жертвы)
@@ -224,7 +234,8 @@ export class PlayerRenderer {
       : isDying ? time * 3.5 : 0;
     this.playerCore.alpha = deathCoreAlpha;
     if (isDying) this.playerCore.tint = 0xff7b93;
-    else this.playerCore.tint = nucTex ? 0xffffff : (form?.core ?? 0xffffff);
+    else if (form) this.playerCore.tint = mixTint(form.glow, 0x7dffb0, 0.4);
+    else this.playerCore.tint = nucTex ? 0xeafffb : 0xffffff;
 
     // Анимация гибели организма: разлом мембраны, распад на светящиеся фрагменты и ударная волна
     if (!isDying) return;

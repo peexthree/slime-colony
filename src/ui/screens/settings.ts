@@ -24,7 +24,7 @@ export function settingsScreen(): string {
           <button class="modal-x-btn" type="button" data-close-modal="settings" aria-label="Закрыть"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#ico-ui-close"/></svg></button>
         </div>
 
-        <div class="settings-grid">
+        <div class="settings-grid" tabindex="0"></div>
           <div class="settings-row">
             <div class="settings-info">
               <span class="settings-name" id="set-flashes-name">ВСПЫШКИ ЭКРАНА</span>

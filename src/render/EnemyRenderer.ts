@@ -296,7 +296,7 @@ export class EnemyRenderer {
           const seg = this.registry.makeSprite('etail', isDead ? 0xff3b5c : 0xffffff, 'normal', tailSegTex);
           alignTailSegment(seg, et[i].x, et[i].y, nextPt.x, nextPt.y);
           seg.scale.set((e.radius * (0.62 - 0.36 * frac)) / 64);
-          seg.alpha = 0.4 * (1 - frac * 0.6);
+          seg.alpha = Math.min(0.62, 0.4 * (1 - frac * 0.6) * (i >= en - 3 ? 1.4 : 1));
         } else {
           const seg = this.registry.makeSprite('etail', ENEMY_COLORS[e.type], 'normal');
           seg.position.set(et[i].x, et[i].y);

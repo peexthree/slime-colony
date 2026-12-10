@@ -24,7 +24,7 @@ export function helpScreen(): string {
           <button class="help-tab" id="htab-world" type="button" role="tab" aria-selected="false" data-tab="world">МИР И ШТАММЫ</button>
         </div>
 
-        <div class="help-content" id="help-content-basics" role="tabpanel" aria-labelledby="htab-basics">
+        <div class="help-content" id="help-content-basics" role="tabpanel" aria-labelledby="htab-basics" tabindex="0">
           <div class="help-grid">
             <div class="help-box">
               <h3 id="help-b1-t">ХВОСТ-ОРУЖИЕ</h3>
@@ -45,7 +45,7 @@ export function helpScreen(): string {
           </div>
         </div>
 
-        <div class="help-content" id="help-content-dna" role="tabpanel" aria-labelledby="htab-dna" hidden>
+        <div class="help-content" id="help-content-dna" role="tabpanel" aria-labelledby="htab-dna" tabindex="0" hidden>
           <div class="help-grid">
             <div class="help-box">
               <h3 id="help-d1-t">4 ГЕНОМА ДНК</h3>
@@ -66,7 +66,7 @@ export function helpScreen(): string {
           </div>
         </div>
 
-        <div class="help-content" id="help-content-world" role="tabpanel" aria-labelledby="htab-world" hidden>
+        <div class="help-content" id="help-content-world" role="tabpanel" aria-labelledby="htab-world" tabindex="0" hidden>
           <div class="help-grid">
             <div class="help-box">
               <h3 id="help-w1-t">ПОЛЕ PHYSARUM</h3>

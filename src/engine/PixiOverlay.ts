@@ -122,6 +122,7 @@ export class PixiOverlay {
 
     // Пятна био-крови и цисты/аура/аномалии/узлы на полу
     this.vfx.updateSplats(dt);
+    this.vfx.updateBursts(dt);
     this.worldLayer.updateCysts(state, time);
     this.worldLayer.updateAura(state, time);
     this.worldLayer.updateAnomalies(state, time);
@@ -169,9 +170,14 @@ export class PixiOverlay {
     this.vfx.spawnTailKill(tipX, tipY, tx, ty, r, color);
   }
 
-  /** Всплывающая цифра урона над врагом */
-  pushDamage(x: number, y: number, value: number, color: number): void {
-    this.vfx.pushDamage(x, y, value, color);
+  /** Всплывающая цифра урона над врагом (crit - золотым крупным шрифтом) */
+  pushDamage(x: number, y: number, value: number, color: number, crit = false): void {
+    this.vfx.pushDamage(x, y, value, color, crit);
+  }
+
+  /** Взрыв осколков в точке смерти врага */
+  spawnBurst(x: number, y: number, color: number, count = 6): void {
+    this.vfx.spawnBurst(x, y, color, count);
   }
 
   /** Тряска экрана при уроне и нове */

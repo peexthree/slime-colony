@@ -27,7 +27,7 @@ export function biolabScreen(): string {
             <button id="biolab-disable-all" class="nav-btn" type="button">ОТКЛЮЧИТЬ ВСЁ</button>
           </div>
         </div>
-        <div id="biolab-list"></div>
+        <div id="biolab-list" tabindex="0"></div>
         <div class="modal-footer">
           <button id="biolab-close" class="modal-close-btn" type="button">ЗАКРЫТЬ</button>
         </div>

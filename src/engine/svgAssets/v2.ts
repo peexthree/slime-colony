@@ -168,14 +168,14 @@ export const PLAYER_SPRITES = {
            <!-- Razor spike body pointing +X -->
            <path d="M16 25 L59 32 L16 39 L23 32 Z" fill="url(#p2_ndl_a)" stroke="#160e26" stroke-width="3.6" stroke-linejoin="round"/>
            <path d="M26 30 L50 32" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/></svg>`,
-  playerNucleus: `<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"><defs><radialGradient id="p2_nuc_o" cx="38%" cy="30%" r="68%"><stop offset="0%" stop-color="#a7f3d0"/><stop offset="58%" stop-color="#10b981"/><stop offset="100%" stop-color="#065f46"/></radialGradient><radialGradient id="p2_nuc_i" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#fef9c3"/><stop offset="58%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></radialGradient></defs><!-- Outer living gel membrane -->
+  playerNucleus: `<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"><defs><radialGradient id="p2_nuc_o" cx="38%" cy="30%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="58%" stop-color="#cfd6da"/><stop offset="100%" stop-color="#7c8a91"/></radialGradient><radialGradient id="p2_nuc_i" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="58%" stop-color="#e3e7ea"/><stop offset="100%" stop-color="#9aa7ad"/></radialGradient></defs><!-- Outer living gel membrane -->
            <circle cx="64" cy="64" r="52" fill="url(#p2_nuc_o)" stroke="#160e26" stroke-width="6.5"/>
            <!-- Cel-shaded rim shadow -->
            <path d="M108 42 C118 76 96 112 60 112 C40 112 24 100 18 84 C46 102 92 94 108 42 Z" fill="#022c22" opacity="0.3"/>
            <!-- Inner luminous organelles -->
-           <circle cx="42" cy="80" r="9" fill="#6ee7b7" stroke="#160e26" stroke-width="3.5" opacity="0.85"/>
-           <circle cx="88" cy="76" r="7" fill="#34d399" stroke="#160e26" stroke-width="3.5" opacity="0.85"/>
-           <circle cx="84" cy="40" r="6" fill="#a7f3d0" stroke="#160e26" stroke-width="3" opacity="0.85"/>
+           <circle cx="42" cy="80" r="9" fill="#dfe5e8" stroke="#160e26" stroke-width="3.5" opacity="0.85"/>
+           <circle cx="88" cy="76" r="7" fill="#c3ccd1" stroke="#160e26" stroke-width="3.5" opacity="0.85"/>
+           <circle cx="84" cy="40" r="6" fill="#eef2f4" stroke="#160e26" stroke-width="3" opacity="0.85"/>
            <!-- Vibrant core nucleus -->
            <circle cx="64" cy="62" r="26" fill="url(#p2_nuc_i)" stroke="#160e26" stroke-width="5"/>
            <circle cx="64" cy="62" r="11" fill="#fef08a" stroke="#160e26" stroke-width="3.5"/>

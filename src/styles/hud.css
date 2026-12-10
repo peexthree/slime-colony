@@ -41,7 +41,7 @@
     letter-spacing: 0.03em;
   }
 
-  .panel .label { color: var(--text-dim); font-size: 10.5px; font-weight: 600; }
+  .panel .label { color: var(--text-dim); font-size: 11.5px; font-weight: 600; }
   .cyan { color: var(--cyan); font-weight: 700; }
   .violet { color: var(--violet); font-weight: 700; }
 
@@ -364,7 +364,7 @@
     padding: 8px 11px;
     min-width: 174px;
   }
-  .dna-row { display: flex; align-items: center; gap: 7px; font-size: 10px; }
+  .dna-row { display: flex; align-items: center; gap: 7px; font-size: 11px; }
   .dna-row .dna-ico { width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .dna-row .dna-ico svg { width: 14px; height: 14px; display: block; color: inherit; }
   .dna-row .dna-name { width: 64px; letter-spacing: 0.06em; color: var(--text-secondary); font-weight: 600; }
@@ -392,7 +392,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 9.5px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.06em;
     padding: 2px 7px;
@@ -501,7 +501,7 @@
     color: var(--cyan);
   }
   .wh-ico svg { width: 14px; height: 14px; display: block; color: inherit; }
-  .wh-lvl { font-size: 9.5px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0.04em; line-height: 1.1; }
+  .wh-lvl { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0.04em; line-height: 1.1; }
   .wh.locked {
     border-style: dashed;
     border-color: rgba(148, 163, 184, 0.32);
@@ -625,7 +625,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 9.5px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
     color: #00ff9d;

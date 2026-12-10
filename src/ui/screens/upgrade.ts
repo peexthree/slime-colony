@@ -8,7 +8,7 @@ export function upgradeScreen(): string {
   return `
     <div id="upgrade" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
       <h2 id="upgrade-title">УРОВЕНЬ 2 — ВЫБЕРИТЕ МУТАЦИЮ</h2>
-      <div id="cards"></div>
+      <div id="cards" tabindex="0"></div>
       <button id="reroll-btn" class="ghost-btn" type="button">ПЕРЕРОЛЛ (2)</button>
     </div>
 `;

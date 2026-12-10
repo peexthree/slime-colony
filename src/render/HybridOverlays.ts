@@ -43,10 +43,10 @@ export class HybridOverlays {
       const aTex = this.tex.v4.hybridAuras[morph.hybrid as HybridId];
       this.hybridAura.texture = aTex;
       this.hybridAura.position.set(px, py);
-      this.hybridAura.scale.set((r * 4.2) / 256);
-      this.hybridAura.rotation = time * 0.35;
+      this.hybridAura.scale.set((r * 3.4) / 256);
+      this.hybridAura.rotation = ang;
       this.hybridAura.tint = 0xffffff;
-      this.hybridAura.alpha = 0.86;
+      this.hybridAura.alpha = 0.6;
       this.hybridAura.visible = true;
     } else {
       this.hybridAura.visible = false;
@@ -56,10 +56,10 @@ export class HybridOverlays {
       this.hybridCrest.texture = hTex;
       this.hybridCrest.position.set(px, py);
       this.hybridCrest.scale.set((r * 3.1) / (hTex.width || 128));
-      this.hybridCrest.rotation = time * 0.45;
+      this.hybridCrest.rotation = ang;
       this.hybridCrest.tint = 0xffffff;
       this.hybridCrest.blendMode = 'normal';
-      this.hybridCrest.alpha = 0.52 + Math.sin(time * 3.2) * 0.1;
+      this.hybridCrest.alpha = 0.35 + Math.sin(time * 3.2) * 0.06;
       this.hybridCrest.visible = true;
     } else {
       this.hybridCrest.visible = false;

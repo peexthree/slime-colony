@@ -32,7 +32,7 @@ export function codexScreen(): string {
           <button class="codex-tab" type="button" role="tab" aria-selected="false" data-cat="scale">ШКАЛЫ БЫТИЯ (15)</button>
         </div>
 
-        <div id="codex-grid" class="codex-grid"></div>
+        <div id="codex-grid" class="codex-grid" tabindex="0"></div>
 
         <div class="codex-footer">
           <div class="codex-page-nav">

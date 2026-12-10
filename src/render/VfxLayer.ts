@@ -52,7 +52,9 @@ export class VfxLayer {
    *  при повторном использовании - цифры «размывались и заплывали» в кляксы
    *  (отзыв плейтеста). Text перерисовывает глифы всегда корректно. */
   private dmgPool: SpritePool<Text>;
-  private dmgLive: { x: number; y: number; vy: number; life: number; color: number; txt: string }[] = [];
+  private dmgLive: { x: number; y: number; vy: number; life: number; color: number; txt: string; value: number; big: boolean }[] = [];
+  /** Частицы взрыва смерти врага: короткий разлет осколков в цвете врага */
+  private bursts: { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: number; size: number }[] = [];
 
   /** Глубокий параллакс: пул боке-клеток и их данные */
   private bokehPool: SpritePool<Sprite>;
@@ -166,10 +168,45 @@ export class VfxLayer {
     return Math.max(0, Math.min(1, this.tailStrikeTimer / 0.24));
   }
 
-  /** Всплывающая цифра урона над врагом */
-  pushDamage(x: number, y: number, value: number, color: number): void {
+  /** Взрыв смерти: осколки в цвете врага разлетаются из точки убийства.
+   *  Раньше смерть была только сменой тинта на красный - удар не ощущался. */
+  spawnBurst(x: number, y: number, color: number, count = 6): void {
+    for (let i = 0; i < count; i++) {
+      if (this.bursts.length > 220) this.bursts.shift();
+      const a = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 110;
+      const life = 0.35 + Math.random() * 0.3;
+      this.bursts.push({
+        x, y,
+        vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 18,
+        life, maxLife: life,
+        color,
+        size: 5 + Math.random() * 8,
+      });
+    }
+  }
+
+  /** Всплывающая цифра урона над врагом. Повторные хиты по одной точке
+   *  вливаются в живую цифру суммой (аудит: 40 цифр капа-очередью жрали
+   *  старые), крупный урон рисуется крупнее, crit - золотым и крупным. */
+  pushDamage(x: number, y: number, value: number, color: number, crit = false): void {
+    const hitColor = crit ? 0xffd166 : color;
+    for (const d of this.dmgLive) {
+      if (Math.abs(d.x - x) < 24 && Math.abs(d.y - y) < 24) {
+        d.value += value;
+        d.txt = String(Math.round(d.value));
+        d.color = hitColor;
+        d.big = d.big || crit || d.value >= 60;
+        d.life = 0.6;
+        d.vy = -34;
+        return;
+      }
+    }
     if (this.dmgLive.length > 40) this.dmgLive.shift();
-    this.dmgLive.push({ x, y, vy: -34, life: 0.6, color, txt: String(Math.round(value)) });
+    this.dmgLive.push({
+      x, y, vy: -34, life: 0.6, color: hitColor,
+      txt: String(Math.round(value)), value, big: crit || value >= 60,
+    });
   }
 
   // ================= Обновление за кадр =================
@@ -430,7 +467,7 @@ export class VfxLayer {
       sp.tint = d.color;
       sp.position.set(d.x, d.y);
       const pop = d.life > 0.46 ? 1 + ((0.6 - d.life) / 0.14) * 0.35 : 1 + Math.max(0, d.life - 0.3) * 0.6;
-      sp.scale.set(pop);
+      sp.scale.set(pop * (d.big ? 1.45 : 1 + Math.min(0.3, Math.log10(d.value + 1) * 0.12)));
       sp.alpha = Math.min(1, d.life / 0.32);
     }
   }
@@ -605,7 +642,27 @@ export class VfxLayer {
   }
 
   /** Полный сброс эффектов при рестарте забега (боке/снег не трогаем - их перерисует следующий кадр) */
+  /** Осколки смерти: разлет с трением, затухание по жизни */
+  updateBursts(dt: number): void {
+    this.registry.releasePool('burst');
+    const drag = Math.max(0, 1 - 3 * dt);
+    for (let j = this.bursts.length - 1; j >= 0; j--) {
+      const p = this.bursts[j];
+      p.life -= dt;
+      if (p.life <= 0) { this.bursts.splice(j, 1); continue; }
+      p.vx *= drag;
+      p.vy *= drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const sp = this.registry.makeSprite('burst', p.color, 'add');
+      sp.position.set(p.x, p.y);
+      sp.scale.set((p.size * 2) / 64);
+      sp.alpha = 0.9 * (p.life / p.maxLife);
+    }
+  }
+
   reset(): void {
+    this.bursts.length = 0;
     this.rings.length = 0;
     this.polys.length = 0;
     this.splats.length = 0;

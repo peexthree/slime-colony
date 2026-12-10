@@ -232,6 +232,7 @@ function makeMockOverlay(): PixiOverlay {
     spawnPulse: () => {},
     spawnPoly: () => {},
     spawnSplat: () => {},
+    spawnBurst: () => {},
     spawnTailKill: () => {},
     pushDamage: () => {},
     beginShake: () => {},

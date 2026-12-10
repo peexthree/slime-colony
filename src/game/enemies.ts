@@ -91,6 +91,7 @@ export function killEnemy(ctx: Ctx, e: Enemy, idx: number): void {
   if (unlockCodexEntry(e.titan ? 'titan' : e.type)) refreshCodexBonuses(ctx);
   const tip = e.tail.length > 0 ? e.tail[e.tail.length - 1] : e;
   ctx.svc.overlay.spawnSplat(tip.x, tip.y, def.color);
+  ctx.svc.overlay.spawnBurst(tip.x, tip.y, def.color, e.titan ? 22 : e.type === 'boss' || e.elite ? 14 : 6);
   ctx.corpseBeacons.push({ x: tip.x, y: tip.y, ttl: 4 });
   ctx.svc.sim.spawnPlayerSpores(toSimXSafe(ctx, tip.x), toSimYSafe(ctx, tip.y), e.type === 'boss' ? 1800 : 350);
   if (ctx.cursePredator && (e.elite || e.type === 'boss' || e.titan)) {

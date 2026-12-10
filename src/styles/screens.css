@@ -48,7 +48,7 @@
     }
 
     #hud-left-col {
-      left: 8px;
+      left: calc(8px + env(safe-area-inset-left));
       top: calc(128px + env(safe-area-inset-top));
     }
     /* Босс-бар в бою: ДНК-колонка уходит под него, резонанс прячется - без перекрытий */
@@ -60,17 +60,17 @@
       min-width: 138px;
       padding: 6px 8px;
     }
-    .dna-row .dna-name { width: 52px; font-size: 9px; }
+    .dna-row .dna-name { width: 52px; font-size: 10px; }
 
     .resonance-hud {
       top: calc(104px + env(safe-area-inset-top));
-      right: 8px;
+      right: calc(8px + env(safe-area-inset-right));
       min-width: 130px;
       padding: 5px 8px;
     }
 
     #hud-bottom-left {
-      left: 8px;
+      left: calc(8px + env(safe-area-inset-left));
       bottom: calc(10px + env(safe-area-inset-bottom));
       max-width: calc(100vw - 110px);
       gap: 6px;
@@ -79,7 +79,7 @@
     .wh { min-width: 34px; padding: 2px 3px; }
     .wh-ring { width: 22px; height: 22px; }
     .wh-ico svg { width: 12px; height: 12px; }
-    .wh-lvl { font-size: 8.5px; }
+    .wh-lvl { font-size: 10px; }
     .bio-xp-conduit { width: 136px; height: 20px; }
 
     /* На мобильном радар сидит над тач-кнопками РЫВОК / ЗОВ */
@@ -89,7 +89,7 @@
       width: 88px;
       height: 88px;
     }
-    .petri-radar #radar-badge { font-size: 8.5px; top: -17px; }
+    .petri-radar #radar-badge { font-size: 10px; top: -17px; }
 
     /* Модалки на узких экранах: 1 колонка для всех гридов */
     #biolab-list,
@@ -186,6 +186,11 @@
   .resonance-hud:not(.tier-mid):not(.tier-high) { border-color: rgba(102, 252, 241, 0.18); }
   .resonance-hud:not(.tier-mid):not(.tier-high) .res-mult { text-shadow: none; }
   #weapon-hud .wh { box-shadow: none; }
+  /* Горизонтальные вкладки кодекса/справки: краевой fade подсказывает, что ряд листается */
+  .codex-tabs, .help-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
 
   /* Retro Oscilloscope 1984 (Konami easter egg) */
   body.retro-oscilloscope #stage {
