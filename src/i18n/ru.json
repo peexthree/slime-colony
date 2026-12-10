@@ -264,6 +264,7 @@
   "toast_save_imported": "СЕЙВ ИМПОРТИРОВАН",
   "toast_save_error": "ОШИБКА ИМПОРТА СЕЙВА",
   "toast_biolab_bought": "БИОЛАБ: улучшение куплено",
+  "toast_biolab_poor": "БИОЛАБ: не хватает очков",
   "toast_muted": "ЗВУК ВЫКЛЮЧЕН",
   "toast_unmuted": "ЗВУК ВКЛЮЧЁН",
   "toast_webgpu_lost": "WEBGPU ПОТЕРЯН ({reason}) — ОБНОВИТЕ СТРАНИЦУ",

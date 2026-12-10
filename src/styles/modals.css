@@ -131,7 +131,7 @@
     position: relative;
     width: min(96%, 560px);
     max-height: 96cqh;
-    background: linear-gradient(160deg var(--in-oklab), rgba(22, 14, 38, 0.26), rgba(12, 8, 24, 0.38));
+    background: linear-gradient(160deg var(--in-oklab), rgba(18, 11, 32, 0.52), rgba(9, 6, 20, 0.66));
     backdrop-filter: blur(5px);
     border: 2px solid rgba(136, 232, 248, 0.38);
     border-radius: 18px;
@@ -166,7 +166,6 @@
     text-shadow: 0 0 25px rgba(102, 252, 241, 0.65), 0 0 50px rgba(102, 252, 241, 0.25);
     margin: 6px 0 0;
     line-height: 1.1;
-    cursor: pointer;
   }
   .menu-tagline { font-size: 11px; color: var(--text-secondary); letter-spacing: 0.1em; margin: 4px 0 0; }
   .menu-record {
@@ -305,11 +304,13 @@
     align-items: center;
     justify-content: center;
     margin-top: 6px;
-    opacity: 0.92;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    opacity: 0.5;
+    filter: grayscale(0.7);
+    transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
   }
   .menu-appseal:hover {
     opacity: 1;
+    filter: none;
     transform: translateY(-1px);
   }
   .menu-appseal img {
@@ -338,7 +339,10 @@
   .menu-legal-footer a:focus-visible {
     color: #84fff7;
     text-decoration: underline;
-    outline: none;
+  }
+  .menu-legal-footer a:focus-visible {
+    outline: 2px solid #84fff7;
+    outline-offset: 2px;
   }
   .ctrl-chip { font-size: 10px; letter-spacing: 0.05em; color: var(--text-dim); display: flex; align-items: center; gap: 4px; }
   .ctrl-chip .key {
@@ -437,7 +441,9 @@
     text-align: left;
     transition: border-color 0.15s, box-shadow 0.15s, scale 0.12s, background 0.15s;
   }
-  .bl-card:hover { border-color: rgba(102, 252, 241, 0.65); }
+  .bl-card:not(.cant):hover { border-color: rgba(102, 252, 241, 0.65); }
+  .bl-card.cant { cursor: not-allowed; }
+  .bl-card.cant .bl-cost { color: #ff8fa3; }
   .bl-card:active { scale: 0.985; }
   .bl-card.afford { border-color: rgba(102, 252, 241, 0.65); box-shadow: 0 0 12px rgba(102, 252, 241, 0.16); }
   .bl-card.owned { border-color: rgba(163, 255, 107, 0.6); background: rgba(12, 30, 22, 0.85); }
@@ -869,7 +875,7 @@
   .up-card {
     position: relative;
     width: 244px;
-    min-height: 178px;
+    min-height: 132px;
     background: linear-gradient(155deg var(--in-oklab), rgba(10, 20, 30, 0.95), rgba(4, 10, 14, 0.98));
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -883,7 +889,7 @@
     gap: 8px;
     transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
   }
-  .up-card:hover, .up-card.gp-focus {
+  .up-card:hover, .up-card.gp-focus, .up-card:focus-visible {
     border-color: var(--cyan);
     box-shadow: 0 0 20px rgba(102, 252, 241, 0.24);
     transform: translateY(-2px);
@@ -905,6 +911,7 @@
   .up-card h3 {
     flex: 1;
     min-width: 0;
+    padding-right: 82px;
     display: flex;
     align-items: baseline;
     gap: 5px;
@@ -916,8 +923,11 @@
     line-height: 1.25;
   }
   .up-card .uc-tag {
+    /* Абсолютный угол карточки: в потоке flex заголовка плашка налезала на текст */
+    position: absolute;
+    top: 10px;
+    right: 10px;
     flex-shrink: 0;
-    align-self: center;
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.1em;
@@ -928,7 +938,19 @@
   }
   .up-card .uc-tag-cur { color: #ff6b81; }
   .up-card .uc-tag-relic { color: #00ff9d; }
-  .up-card .uc-desc { font-size: 12px; line-height: 1.45; margin: 0; color: var(--text); font-weight: 500; }
+  .up-card .uc-desc { font-size: 13px; line-height: 1.5; margin: 0; color: var(--text); font-weight: 500; }
+  /* Водяной знак-свечение в нижнем углу: карточка без футера ветки не выглядит пустой */
+  .up-card::after {
+    content: "";
+    position: absolute;
+    right: -30px;
+    bottom: -30px;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(102, 252, 241, 0.13), transparent 68%);
+    pointer-events: none;
+  }
   /* Футер ветки ДНК: чип "→ ВЕРМИС 2/3" + мини-прогресс до уровня 3 + путь к гибриду */
   .up-card .uc-foot {
     margin-top: auto;

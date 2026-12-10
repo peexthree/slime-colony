@@ -192,10 +192,14 @@ export class PlayerRenderer {
       : 1;
     const deathCoreAlpha = isDying ? Math.max(0, 1 - Math.max(0, deathP - 0.18) / 0.65) : 1;
 
+    // Контактная тень игрока
+    this.fxOver.ellipse(px, py + state.player.r * 0.62, state.player.r * 1.1, state.player.r * 0.45)
+      .fill({ color: 0x02060a, alpha: 0.32 * deathCoreAlpha });
+
     this.playerGlow.visible = true;
     this.playerGlow.position.set(px, py);
     this.playerGlow.scale.set(((state.player.r * 2.3) / 64) * deathCoreScale);
-    this.playerGlow.alpha = (0.42 + Math.sin(time * 5) * 0.08) * deathCoreAlpha;
+    this.playerGlow.alpha = (0.32 + Math.sin(time * 5) * 0.06) * deathCoreAlpha;
     if (isDying) this.playerGlow.tint = 0xff3b5c;
     else if (form) this.playerGlow.tint = form.glow;
 
@@ -207,7 +211,7 @@ export class PlayerRenderer {
     this.playerCore.visible = true;
     this.playerCore.position.set(px, py);
     const nucW = nucTex?.width || 128;
-    const baseCoreScale = ((state.player.r * 1.9) / nucW) * deathCoreScale;
+    const baseCoreScale = ((state.player.r * 2.35) / nucW) * deathCoreScale;
     const breath = 1 + Math.sin(time * 4.2) * 0.045;
     const moveMag = state.morph ? Math.min(1, Math.hypot(state.morph.dirX, state.morph.dirY)) : 0;
     const dashStretch = state.dashing ? 0.22 : moveMag * 0.07;
@@ -217,7 +221,7 @@ export class PlayerRenderer {
     );
     this.playerCore.rotation = state.dashing && state.morph
       ? Math.atan2(state.morph.dirY, state.morph.dirX)
-      : time * (isDying ? 3.5 : 0.35);
+      : isDying ? time * 3.5 : 0;
     this.playerCore.alpha = deathCoreAlpha;
     if (isDying) this.playerCore.tint = 0xff7b93;
     else this.playerCore.tint = nucTex ? 0xffffff : (form?.core ?? 0xffffff);

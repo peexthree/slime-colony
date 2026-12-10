@@ -401,9 +401,10 @@ export function svgSymbols(): string {
            <!-- Tail fin left ornament -->
            <path d="M28 28 L6 10 L14 28 L6 46 Z" fill="url(#ftb_g)" stroke="#160e26" stroke-width="4" stroke-linejoin="round"/>
            <!-- Main segmented bio-capsule -->
-           <rect x="26" y="10" width="278" height="36" rx="18" fill="url(#ftb_m)" stroke="#160e26" stroke-width="4.5"/>
-           <!-- Inner recessed track -->
-           <rect x="36" y="17" width="258" height="22" rx="11" fill="#090d16" stroke="#334155" stroke-width="2"/>
+           <rect x="26" y="10" width="278" height="36" rx="18" fill="none" stroke="url(#ftb_m)" stroke-width="9"/>
+           <rect x="26" y="10" width="278" height="36" rx="18" fill="none" stroke="#160e26" stroke-width="3.5"/>
+           <!-- Inner recessed track (hollow: заливка хвоста обязана быть видна, как у HP) -->
+           <rect x="36" y="17" width="258" height="22" rx="11" fill="none" stroke="#334155" stroke-width="2"/>
            <!-- Decorative segment ribs -->
            <path d="M96 10 V17 M156 10 V17 M216 10 V17 M96 39 V46 M156 39 V46 M216 39 V46" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
            <!-- Right glowing bio-node -->
@@ -414,9 +415,10 @@ export function svgSymbols(): string {
            <path d="M44 20 L8 8 L22 36 L8 64 L44 52 Z" fill="url(#fbh_g)" stroke="#160e26" stroke-width="4.5" stroke-linejoin="round"/>
            <path d="M416 20 L452 8 L438 36 L452 64 L416 52 Z" fill="url(#fbh_g)" stroke="#160e26" stroke-width="4.5" stroke-linejoin="round"/>
            <!-- Armored main bar housing -->
-           <path d="M40 16 H420 L432 36 L420 56 H40 L28 36 Z" fill="url(#fbh_m)" stroke="#160e26" stroke-width="5" stroke-linejoin="round"/>
-           <!-- Recessed HP bar slot -->
-           <rect x="52" y="25" width="356" height="22" rx="11" fill="#090612" stroke="#9333ea" stroke-width="2.5"/>
+           <path d="M40 16 H420 L432 36 L420 56 H40 L28 36 Z" fill="none" stroke="url(#fbh_m)" stroke-width="6" stroke-linejoin="round"/>
+           <path d="M40 16 H420 L432 36 L420 56 H40 L28 36 Z" fill="none" stroke="#160e26" stroke-width="2.5" stroke-linejoin="round"/>
+           <!-- Recessed HP bar slot (hollow: заливка босса обязана быть видна) -->
+           <rect x="52" y="25" width="356" height="22" rx="11" fill="none" stroke="#9333ea" stroke-width="2.5"/>
            <!-- Top crown crest -->
            <path d="M206 16 L216 4 L230 13 L244 4 L254 16 Z" fill="url(#fbh_g)" stroke="#160e26" stroke-width="3.8" stroke-linejoin="round"/>
            <circle cx="230" cy="14" r="4" fill="#fef08a" stroke="#160e26" stroke-width="2"/></symbol>

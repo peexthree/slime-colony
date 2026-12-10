@@ -272,6 +272,7 @@ export function wireEvents(ctx: Ctx): void {
         showToast(ctx, t('toast_biolab_bought'), 'success');
       } else {
         sfx.capture(false);
+        showToast(ctx, t('toast_biolab_poor'), 'warn');
       }
     } else {
       const res = toggleModule(id);

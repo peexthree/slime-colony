@@ -51,6 +51,11 @@
       left: 8px;
       top: calc(128px + env(safe-area-inset-top));
     }
+    /* Босс-бар в бою: ДНК-колонка уходит под него, резонанс прячется - без перекрытий */
+    #stage:has(#boss-hud.show) #hud-left-col {
+      top: calc(198px + env(safe-area-inset-top));
+    }
+    #stage:has(#boss-hud.show) .resonance-hud { display: none; }
     #dna-wrap {
       min-width: 138px;
       padding: 6px 8px;
@@ -111,13 +116,17 @@
   }
 
   @media (pointer: coarse) {
+    button {
+      min-height: 40px;
+      min-width: 40px;
+    }
     .hud-icon-btn,
     .modal-x-btn,
     .codex-tab,
     .help-tab,
     .settings-btn {
-      min-height: 36px;
-      min-width: 36px;
+      min-height: 40px;
+      min-width: 40px;
     }
   }
 
@@ -138,6 +147,14 @@
     :where(.panel, .wh, .up-card, .bl-card, .secondary-btn, .primary-btn, .hud-icon-btn, .modal-close-btn) {
       transition-property: color, background-color, border-color;
     }
+    /* Перемещения реально отключаем, а не только урезаем transition */
+    :where(.up-card, .secondary-btn, .primary-btn, .hud-icon-btn, .menu-appseal):hover,
+    :where(.up-card, .secondary-btn, .primary-btn, .hud-icon-btn, .menu-appseal):active {
+      transform: none !important;
+    }
+    #toast, #toast.show { transform: translateX(-50%) !important; }
+    .scale-splash-inner { animation: none !important; }
+    .petri-radar .radar-sweep { display: none; }
   }
 
   /* Режим повышенного контраста Windows (Forced Colors Mode) */

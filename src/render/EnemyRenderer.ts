@@ -36,6 +36,13 @@ const ENEMY_CORES: Record<EnemyView['type'], number> = {
 
 const ENEMY_HP_ARC_COLOR = 0xff5c8a;
 
+/** Доля канваса текстуры, занятая главным торсом: масштаб считаем от неё,
+ *  чтобы видимое тело совпадало с кругом хитбокса (визуальный аудит 2026-12-10) */
+const VISUAL_FILL: Record<EnemyView['type'], number> = {
+  grub: 0.75, runner: 0.7, spitter: 0.72, brute: 0.69, pulsar: 0.8,
+  boss: 0.66, splitter: 0.8, healer: 0.66, mirror: 0.8, colony: 0.8, brood: 0.56,
+};
+
 export class EnemyRenderer {
   constructor(
     private readonly entityLayer: Container,
@@ -54,7 +61,7 @@ export class EnemyRenderer {
       case 'spitter': return this.tex.enemies?.spitter;
       case 'brute': return this.tex.enemies?.brute;
       case 'pulsar': return this.tex.enemies?.pulsar;
-      case 'boss': return this.tex.enemies?.titan;
+      case 'boss': return this.tex.v4?.boss ?? this.tex.enemies?.titan;
       case 'healer': return this.tex.enemies?.healer;
       case 'mirror': return this.tex.enemies?.mirror;
       case 'colony': return this.tex.enemies?.colony;
@@ -150,8 +157,8 @@ export class EnemyRenderer {
       if (Math.abs(e.x - camX) > cullSpan + e.radius || Math.abs(e.y - camY) > cullSpan + e.radius) continue;
       const isDead = e.hp <= 0;
       const spored = (e.sporeInf ?? 0) > 0;
-      const baseTint = e.infected ? 0x66fcf1 : spored ? 0x86efac : ENEMY_COLORS[e.type];
-      const coreTint = e.infected ? 0xdffffc : spored ? 0xd8ffd8 : ENEMY_CORES[e.type];
+      const baseTint = e.infected ? 0xa855f7 : spored ? 0x86efac : ENEMY_COLORS[e.type];
+      const coreTint = e.infected ? 0xe9d5ff : spored ? 0xd8ffd8 : ENEMY_CORES[e.type];
 
       // Органический отклик на урон: мягкая алая/янтарная вспышка вместо ослепляющего чисто-белого
       const hitFlash = e.flash > 0.04;
@@ -160,7 +167,7 @@ export class EnemyRenderer {
 
       const tex = this.enemyTexture(e);
       const texW = (tex && tex.width) ? tex.width : 64;
-      const baseScale = (e.radius * 2.3) / texW;
+      const baseScale = (e.radius * 2) / ((e.titan ? 0.85 : VISUAL_FILL[e.type]) * texW);
       let scaleX = baseScale;
       let scaleY = baseScale;
 
@@ -198,16 +205,22 @@ export class EnemyRenderer {
 
       const isCartoonSprite = Boolean(tex);
       const spTint = isCartoonSprite
-        ? (isDead ? 0xff3b5c : hitFlash ? 0xff94a8 : e.infected > 0 ? 0x67e8f9 : spored ? 0x86efac : 0xffffff)
+        ? (isDead ? 0xff3b5c : hitFlash ? 0xff94a8 : e.infected > 0 ? 0xc084fc : spored ? 0x86efac : 0xffffff)
         : enemyTint;
       const sp = this.registry.makeSprite('enemy', spTint, 'normal', tex);
       sp.position.set(e.x, e.y);
       sp.scale.set(scaleX, scaleY);
-      sp.alpha = 0.98;
+      sp.alpha = isDead ? 0.45 : 0.98;
+
+      // Контактная тень: отделяет сущность от пола камеры (аудит 2026-12-10)
+      if (!isDead) {
+        this.fxOver.ellipse(e.x, e.y + e.radius * 0.62, e.radius * 1.05, e.radius * 0.42)
+          .fill({ color: 0x02060a, alpha: 0.3 });
+      }
 
       // Ориентация и вращение сущностей по вектору движения
       let rot = 0;
-      if (e.type === 'grub' || e.type === 'runner' || e.type === 'brood' || e.type === 'mirror') {
+      if (e.type === 'grub' || e.type === 'runner' || e.type === 'brood' || e.type === 'mirror' || e.type === 'spitter') {
         if (e.tail.length > 0) {
           const lastSeg = e.tail[e.tail.length - 1];
           const dx = e.x - lastSeg.x;
@@ -223,7 +236,7 @@ export class EnemyRenderer {
       } else if (e.type === 'splitter') {
         rot = Math.sin(time * 2 + e.x * 0.1) * 0.25;
       } else if (e.type === 'pulsar') {
-        rot = time * 2.8;
+        rot = Math.sin(time * 1.6 + e.x * 0.04) * 0.2;
       } else if (e.type === 'boss' || e.titan) {
         rot = Math.sin(time * 0.9) * (isCartoonSprite ? 0.09 : 0.15);
       }
@@ -289,7 +302,7 @@ export class EnemyRenderer {
         }
       }
 
-      if (e.type === 'boss' || e.type === 'brute' || e.elite) {
+      if (e.type === 'boss' || e.type === 'brute' || e.elite || (e.maxHp >= 80 && e.hp < e.maxHp)) {
         const progress = Math.max(0, e.hp / Math.max(1, e.maxHp));
         const r = e.radius + 10;
         this.fxOver.circle(e.x, e.y, r)
@@ -300,21 +313,20 @@ export class EnemyRenderer {
       }
 
       if (e.elite) {
+        // Уникальный визуальный био-силуэт мутации (если есть - нимб ниже не рисуем: три кольца сразу шумят)
+        const eliteTex = this.tex.v4?.elites[e.elite];
         // Базовый золотой нимб элиты
-        if (this.tex.v3?.overlays.eliteCrownHalo) {
+        if (!eliteTex && this.tex.v3?.overlays.eliteCrownHalo) {
           const spHalo = this.registry.makeSprite('eliteHalo', 0xffffff, 'normal', this.tex.v3.overlays.eliteCrownHalo);
           spHalo.position.set(e.x, e.y);
           spHalo.scale.set(((e.radius + 14) * 2.3) / 256);
           spHalo.rotation = time * 1.4;
           spHalo.alpha = 0.92;
-        } else {
+        } else if (!eliteTex) {
           const haloR = e.radius + 6 + Math.sin(time * 5) * 1.5;
           this.fxOver.circle(e.x, e.y, haloR)
             .stroke({ width: 2, color: 0xffd166, alpha: 0.75 });
         }
-
-        // Уникальный визуальный био-силуэт каждой мутации
-        const eliteTex = this.tex.v4?.elites[e.elite];
         if (eliteTex) {
           const spMut = this.registry.makeSprite('eliteMutation', 0xffffff, 'normal', eliteTex, this.morphOverLayer);
           spMut.position.set(e.x, e.y);

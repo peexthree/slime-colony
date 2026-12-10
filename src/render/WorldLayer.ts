@@ -47,11 +47,13 @@ export class WorldLayer {
     const w = cam.worldW;
     const h = cam.worldH;
 
-    const wallCol = scaleId === 1 ? 0x66fcf1
-      : scaleId === 2 ? 0xff3b5c
-      : scaleId === 3 ? 0x3b82f6
-      : scaleId === 4 ? 0xf97316
-      : 0xa855f7;
+    // Цвет мембраны границы по всем 15 шкалам (раньше 6-15 схлопывались в один фиолет)
+    const WALL_COLORS = [
+      0x66fcf1, 0xff3b5c, 0x3b82f6, 0xf97316, 0xa855f7,
+      0xe7e5e4, 0x38bdf8, 0xfb7185, 0x4ade80, 0xd97706,
+      0xff7847, 0x7dd3fc, 0xc4b5fd, 0x5eead4, 0xf0abfc,
+    ];
+    const wallCol = WALL_COLORS[Math.max(0, Math.min(14, scaleId - 1))] ?? 0xa855f7;
 
     // 1. Граница мира: мультяшная био-мембрана с тёмной обводкой + подсветка близости игрока
     this.fxUnder.rect(0, 0, w, h)
@@ -194,7 +196,15 @@ export class WorldLayer {
       } else if (scaleId === 4) {
         biomeTex = this.tex.v3.biomes.abyssalSpore;
       } else {
-        biomeTex = this.tex.v3.biomes.sacredFractal;
+        // Шкалы 5-15: ротируем доступные биом-текстуры по номеру шкалы вместо одного фрактала
+        const cycle = [
+          this.tex.v3.biomes.sacredFractal,
+          this.tex.v3.biomes.diatomShell,
+          this.tex.v3.biomes.capillaryNode,
+          this.tex.v3.biomes.bioValve,
+          this.tex.v3.biomes.abyssalSpore,
+        ];
+        biomeTex = cycle[(scaleId - 1) % cycle.length];
       }
 
       if (biomeTex) {
@@ -213,7 +223,7 @@ export class WorldLayer {
             const size = 110 + rnd * 120;
             sp.scale.set(size / 256);
             sp.rotation = time * 0.08 * (rnd > 0.7 ? 1 : -1) + rnd * Math.PI * 2;
-            sp.alpha = 0.32 + rnd * 0.16;
+            sp.alpha = 0.14 + rnd * 0.1;
           }
         }
       }

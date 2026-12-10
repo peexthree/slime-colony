@@ -140,7 +140,7 @@ export class PixiOverlay {
     // Верхние эффекты: лучи, снаряды, кольца, цифры урона, полигоны, радар, снег
     this.vfx.updateBeams(state);
     this.vfx.updateProjectiles(state, time, state.player.x, state.player.y);
-    this.vfx.updateRings(time);
+    this.vfx.updateRings(time, dt);
     this.vfx.updateDamageNumbers(dt);
     this.vfx.updatePolys(dt);
     this.vfx.updateMandibles(state);

@@ -264,6 +264,7 @@
   "toast_save_imported": "SAVE IMPORTED",
   "toast_save_error": "SAVE IMPORT FAILED",
   "toast_biolab_bought": "BIOLAB: mutation unlocked",
+  "toast_biolab_poor": "BIOLAB: not enough points",
   "toast_muted": "AUDIO MUTED",
   "toast_unmuted": "AUDIO ENABLED",
   "toast_webgpu_lost": "WEBGPU LOST ({reason}) — RELOAD PAGE",

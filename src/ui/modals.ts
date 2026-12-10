@@ -384,7 +384,7 @@ export function renderBiolab(ctx: Ctx): void {
       const trB = trBiolab(u.id, u.name, u.effect);
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'bl-card' + (active ? ' owned' : bought ? ' disabled-mod' : can ? ' afford' : '');
+      card.className = 'bl-card' + (active ? ' owned' : bought ? ' disabled-mod' : can ? ' afford' : ' cant');
       card.dataset.id = u.id;
       if (bought) card.setAttribute('aria-pressed', active ? 'true' : 'false');
       else card.setAttribute('aria-disabled', can ? 'false' : 'true');

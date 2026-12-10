@@ -129,7 +129,7 @@ export class VfxLayer {
         y: (i * 127.1) % 2400,
         r: 1.2 + (i % 3) * 0.7,
         vy: 0.4 + (i % 4) * 0.25,
-        alpha: 0.25 + (i % 4) * 0.15,
+        alpha: 0.12 + (i % 4) * 0.06,
       });
     }
   }
@@ -347,9 +347,9 @@ export class VfxLayer {
         const g = this.registry.makeSprite('orbGlow', o.color, 'add');
         g.position.set(o.x, o.y);
         g.scale.set((24 + Math.min(o.value, 10)) / 64);
-        g.alpha = (0.45 + 0.15 * Math.sin(time * 6 + i * 1.3)) * distFade;
+        g.alpha = (0.28 + 0.08 * Math.sin(time * 6 + i * 1.3)) * distFade;
       }
-      const sp = this.registry.makeSprite('orb', xpTex ? 0xffffff : o.color, xpTex ? 'normal' : 'add', xpTex);
+      const sp = this.registry.makeSprite('orb', o.color, xpTex ? 'normal' : 'add', xpTex);
       sp.position.set(o.x, o.y);
       const ow = xpTex?.width || 64;
       sp.scale.set((16 + Math.min(o.value, 10)) / ow);
@@ -387,12 +387,12 @@ export class VfxLayer {
   }
 
   /** Ударные кольца (Wave 3: фрактальные ударные волны nova-shockwave) */
-  updateRings(time: number): void {
+  updateRings(time: number, dt = 1 / 60): void {
     this.registry.releasePool('ringShockwave');
     for (let j = this.rings.length - 1; j >= 0; j--) {
       const r = this.rings[j];
-      r.radius += (r.maxRadius - r.radius) * 0.12;
-      r.alpha *= 0.86;
+      r.radius += (r.maxRadius - r.radius) * (1 - Math.pow(1 - 0.12, dt * 60));
+      r.alpha *= Math.pow(0.86, dt * 60);
       if (this.tex.v3?.vfx.novaShockwave) {
         const sp = this.registry.makeSprite('ringShockwave', 0xffffff, 'normal', this.tex.v3.vfx.novaShockwave);
         sp.position.set(r.x, r.y);
@@ -418,7 +418,7 @@ export class VfxLayer {
       const d = this.dmgLive[j];
       d.life -= dt;
       d.y += d.vy * dt;
-      d.vy *= 0.94;
+      d.vy *= Math.pow(0.94, dt * 60);
       if (d.life <= 0) this.dmgLive.splice(j, 1);
     }
     for (let j = 0; j < this.dmgLive.length; j++) {
