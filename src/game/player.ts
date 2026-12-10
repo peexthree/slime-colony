@@ -9,7 +9,7 @@ import { biomePlayerSpeedMul, biomePlayerVelocity } from './biomeFx';
 import { detectRingClosure, tailwarnFlash } from './combat';
 import { beginDeathSequence } from './runFlow';
 import { updateResonanceHud } from '../ui/hud';
-import { showModal } from '../ui/modals';
+import { showModal, showPauseModal } from '../ui/modals';
 import { showToast } from '../ui/toast';
 
 /** Шаг игрока: ввод, движение, рывок, хвост, голод, кольцо, нестабильность, лужи */
@@ -22,8 +22,9 @@ export function stepPlayer(ctx: Ctx, dt: number): { mx: number; my: number } {
   if (gp.pausePressed && ctx.started && !ctx.gameOver && !ctx.dying && ctx.pendingUps === 0) {
     ctx.paused = !ctx.paused;
     if (ctx.paused) {
+      ctx.svc.sfx.setTailDrone(false);
       ctx.svc.sfx.stopBgm();
-      showModal(ctx, 'intro');
+      showPauseModal(ctx);
     } else {
       ctx.svc.sfx.startBgm();
       showModal(ctx, null);

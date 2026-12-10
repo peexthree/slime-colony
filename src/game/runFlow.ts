@@ -22,7 +22,7 @@ import { refreshResonance, visibleTail, playerRadius } from './state';
 import { spawnNodesForScale, recomputeNodeBonuses } from './nodes';
 import { spawnEnemy } from './enemies';
 import { syncBiomeFxScale } from './biomeFx';
-import { fmtTime, updateBranchChip, updateDnaHud, updateScaleHud, updateStageBiome, updateWeaponHud, updateResonanceHud, syncStagePhase } from '../ui/hud';
+import { fmtTime, updateBranchChip, updateDnaHud, updateScaleHud, updateStageBiome, updateWeaponHud, updateResonanceHud, syncStagePhase, setStageInert } from '../ui/hud';
 import { grantAchievements, showModal, updateDailyHudPill } from '../ui/modals';
 import { openUpgrades, refreshMainGenome } from '../ui/upgrades';
 import { showToast } from '../ui/toast';
@@ -265,6 +265,7 @@ export function resetRun(ctx: Ctx): void {
   ctx.svc.sfx.startBgm();
   dom.modal.classList.remove('show');
   dom.upgradeModal.classList.remove('show');
+  setStageInert(ctx, null);
   syncStagePhase(ctx);
   if (dom.startBtnLabel) dom.startBtnLabel.textContent = t('resume_run');
 }
@@ -279,6 +280,7 @@ export function beginDeathSequence(ctx: Ctx): void {
   ctx.player.hp = 0;
   ctx.paused = false;
   ctx.dom.upgradeModal.classList.remove('show');
+  setStageInert(ctx, null);
   const sfx = ctx.svc.sfx;
   sfx.setTailDrone(false);
   sfx.stopBgm();
@@ -416,6 +418,7 @@ export function finishRun(ctx: Ctx, win: boolean): void {
   }
   dom.bossHudEl?.classList.remove('show');
   dom.modal.classList.add('show');
+  setStageInert(ctx, dom.modal);
   syncStagePhase(ctx);
 }
 
@@ -427,6 +430,7 @@ export function enterOverdrive(ctx: Ctx): void {
   ctx.biomass = 0;
   ctx.player.hp = ctx.maxHp;
   ctx.dom.modal.classList.remove('show');
+  setStageInert(ctx, null);
   ctx.svc.sfx.startBgm();
   updateScaleHud(ctx);
   syncStagePhase(ctx);

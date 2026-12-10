@@ -8,7 +8,7 @@ import { unlockCodexEntry } from '../engine/codex';
 import type { Ctx } from '../game/context';
 import { toSimX, toSimY } from '../game/context';
 import { dnaLvl, mainBranchForWeapons, refreshCodexBonuses, refreshResonance } from '../game/state';
-import { updateBranchChip, syncStagePhase } from './hud';
+import { updateBranchChip, syncStagePhase, setStageInert } from './hud';
 import { BRANCH_CSS, HYBRID_CSS, branchLevelFrac, hybridPairState, hybridPairText, renderHybridHunt } from './hybridHunt';
 import { showToast } from './toast';
 
@@ -264,6 +264,7 @@ export function openUpgrades(ctx: Ctx): void {
     ctx.pendingUps = 0;
     ctx.paused = false;
     upgradeModal.classList.remove('show');
+    setStageInert(ctx, null);
     syncStagePhase(ctx);
     return;
   }
@@ -368,6 +369,7 @@ export function openUpgrades(ctx: Ctx): void {
   // (включая переоткрытие после выбора карты и реролл - оба идут через openUpgrades)
   renderHybridHunt(ctx);
   upgradeModal.classList.add('show');
+  setStageInert(ctx, upgradeModal);
   (cardsEl.firstElementChild as HTMLElement | null)?.focus();
 }
 
@@ -392,6 +394,7 @@ export function chooseUpgrade(ctx: Ctx, id: string | undefined): void {
     ctx.paused = false;
     syncStagePhase(ctx);
     ctx.dom.upgradeModal.classList.remove('show');
+    setStageInert(ctx, null);
   }
 }
 

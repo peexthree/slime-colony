@@ -21,7 +21,7 @@
   :where(.bio-card, .intro-card, .biolab-card, .codex-card, .help-card, .settings-card, .death-card, .up-card, .daily-card, .ach-card) .corner.br { bottom: -1px; right: -1px; transform: scale(-1, -1); }
 
   /* Общие подложки модальных окон */
-  :where(#intro, #biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal) {
+  :where(#intro, #biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal, #pause-modal) {
     position: absolute;
     inset: 0;
     background: radial-gradient(circle at center, rgba(6, 16, 26, 0.86), rgba(2, 4, 8, 0.95));
@@ -46,14 +46,14 @@
     backdrop-filter: blur(4px);
   }
   #modal { z-index: 16; }
-  :where(#biolab, #codex, #help-modal, #settings-modal, #daily-modal, #achievements-modal) { z-index: 30; }
+  :where(#biolab, #codex, #help-modal, #settings-modal, #daily-modal, #achievements-modal, #pause-modal) { z-index: 30; }
 
-  :where(#intro, #biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal).show {
+  :where(#intro, #biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal, #pause-modal).show {
     display: flex;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    :where(#biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal).show > :first-child {
+    :where(#biolab, #codex, #help-modal, #settings-modal, #upgrade, #modal, #daily-modal, #achievements-modal, #pause-modal).show > :first-child {
       animation: modalPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @keyframes modalPopIn {
@@ -1079,7 +1079,8 @@
   .death-header { flex-shrink: 0; }
   #modal-title { font-size: clamp(24px, 3.4cqw, 36px); font-weight: 800; letter-spacing: 0.1em; margin: 0; }
   #modal-title.win { color: var(--cyan); text-shadow: 0 0 24px rgba(102, 252, 241, 0.6); }
-  #modal-title.lose { color: var(--violet); text-shadow: 0 0 24px rgba(192, 132, 252, 0.5); }
+  /* Поражение - crimson-сигнал опасности, а не фиолет настроек/ДНК */
+  #modal-title.lose { color: #ff3b5c; text-shadow: 0 0 24px rgba(255, 59, 92, 0.55); }
   #modal-sub { color: var(--text-secondary); font-size: 13px; letter-spacing: 0.06em; margin: 4px 0 0; }
 
   .death-body {
@@ -1137,7 +1138,7 @@
     background: var(--cyan);
     color: var(--ink);
     border: none;
-    padding: 12px 30px;
+    padding: 15px 38px;
     border-radius: 9px;
     font-family: inherit;
     font-weight: 800;
@@ -1167,6 +1168,39 @@
   }
   .ghost-btn:hover { background: rgba(102, 252, 241, 0.2); }
   .ghost-btn:active { scale: 0.97; }
+  /* Иерархия финала: рестарт - главное действие, Overdrive - второе по весу,
+     экспорты (портрет/карточка/копировать) - мелкая служебная группа */
+  #endless-btn {
+    background: rgba(255, 209, 102, 0.14);
+    color: #ffd166;
+    border-color: rgba(255, 209, 102, 0.6);
+    font-size: 14px;
+    padding: 13px 26px;
+  }
+  #death-actions .export-btn {
+    padding: 8px 13px;
+    font-size: 11px;
+    opacity: 0.85;
+  }
+
+  /* Карточка паузы: compact-вариант death-card, главное действие одно */
+  .pause-card { width: min(92vw, 480px); gap: 16px; padding-top: 26px; padding-bottom: 26px; }
+  #pause-title {
+    font-size: clamp(24px, 3.4cqw, 34px); font-weight: 800; letter-spacing: 0.14em; margin: 0;
+    color: var(--cyan); text-shadow: 0 0 24px rgba(102, 252, 241, 0.55);
+  }
+  #pause-stats { color: var(--text-dim); font-size: 12px; letter-spacing: 0.1em; margin: 8px 0 0; }
+  #pause-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: min(100%, 300px); }
+  #pause-resume-btn {
+    background: var(--cyan); color: var(--ink); border: none; padding: 14px 30px;
+    border-radius: 9px; font-family: inherit; font-weight: 800; font-size: 15px;
+    letter-spacing: 0.08em; cursor: pointer;
+    box-shadow: 0 0 20px rgba(102, 252, 241, 0.35);
+    transition: filter 0.15s, scale 0.12s;
+  }
+  #pause-resume-btn:hover { filter: brightness(1.12); }
+  #pause-resume-btn:active { scale: 0.97; }
+  #pause-actions .ghost-btn { justify-content: center; }
   .ghost-btn svg { width: 17px; height: 17px; filter: drop-shadow(0 0 5px currentColor); }
 
   /* Keyart главного меню: подложка под карточкой (public/assets/menu/menu-keyart.webp) */

@@ -119,6 +119,12 @@ export interface Dom {
   sfxVolLabel: HTMLElement | null;
   setBgmIcoUse: HTMLElement | null;
   setSfxIcoUse: HTMLElement | null;
+  // Пауза забега
+  pauseModal: HTMLElement | null;
+  pauseStatsEl: HTMLElement | null;
+  pauseResumeBtn: HTMLButtonElement | null;
+  pauseSettingsBtn: HTMLButtonElement | null;
+  pauseMenuBtn: HTMLButtonElement | null;
   // Радар
   radarBadgeEl: HTMLElement | null;
   radarSweepSvg: SVGSVGElement | null;
@@ -254,6 +260,12 @@ export function initDom(): Dom {
     sfxVolLabel: opt('sfx-vol-label'),
     setBgmIcoUse: opt('set-bgm-ico-use'),
     setSfxIcoUse: opt('set-sfx-ico-use'),
+
+    pauseModal: opt('pause-modal'),
+    pauseStatsEl: opt('pause-stats'),
+    pauseResumeBtn: opt<HTMLButtonElement>('pause-resume-btn'),
+    pauseSettingsBtn: opt<HTMLButtonElement>('pause-settings-btn'),
+    pauseMenuBtn: opt<HTMLButtonElement>('pause-menu-btn'),
 
     radarBadgeEl: opt('radar-badge'),
     radarSweepSvg: opt<SVGSVGElement>('radar-sweep-svg'),

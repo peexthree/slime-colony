@@ -10,19 +10,20 @@ import { getDailyChallenge, isDailyCompleted } from '../engine/challenge';
 import { ENEMY_SPRITES, ENEMY_SPRITES_V2, ENEMY_SPRITES_V4 } from '../engine/svgAssets';
 import type { AchievementDef } from '../engine/achievements';
 import type { Ctx } from '../game/context';
-import { fmtTime, syncStagePhase, syncPauseButton } from './hud';
+import { fmtTime, syncStagePhase, syncPauseButton, setStageInert, installFocusTrap } from './hud';
 import { saveSettings } from '../game/save';
 import { showToast } from './toast';
 
 /** Какие модальные окна существуют в навигации */
-export type ModalKind = 'intro' | 'biolab' | 'daily' | 'achievements' | 'codex' | 'help' | 'settings';
+export type ModalKind = 'intro' | 'biolab' | 'daily' | 'achievements' | 'codex' | 'help' | 'settings' | 'pause';
 
 let lastModalFocus: HTMLElement | null = null;
 let lastActiveModal: ModalKind | null = null;
 
-/** Целевой модал для «назад»: меню, если игра не идёт или на паузе */
+/** Целевой модал для «назад»: меню вне забега, карточка паузы - на паузе внутри забега */
 export function modalBackTarget(ctx: Ctx): ModalKind | null {
-  return !ctx.started || (ctx.paused && !ctx.gameOver) ? 'intro' : null;
+  if (!ctx.started) return 'intro';
+  return ctx.paused && !ctx.gameOver ? 'pause' : null;
 }
 
 function modalElements(ctx: Ctx): Record<ModalKind, HTMLElement | null> {
@@ -35,6 +36,7 @@ function modalElements(ctx: Ctx): Record<ModalKind, HTMLElement | null> {
     codex: dom.codexModal,
     help: dom.helpModal,
     settings: dom.settingsModal,
+    pause: dom.pauseModal,
   };
 }
 
@@ -43,7 +45,7 @@ export function showModal(ctx: Ctx, which: ModalKind | null): void {
   const dom = ctx.dom;
   if (which !== null && lastActiveModal === null) {
     const active = document.activeElement as HTMLElement | null;
-    if (active && !active.closest('#intro, #biolab, #daily-modal, #achievements-modal, #codex, #help-modal, #settings-modal, #upgrade')) {
+    if (active && !active.closest('#intro, #biolab, #daily-modal, #achievements-modal, #codex, #help-modal, #settings-modal, #pause-modal, #upgrade')) {
       lastModalFocus = active;
     }
   }
@@ -54,6 +56,8 @@ export function showModal(ctx: Ctx, which: ModalKind | null): void {
   if (dom.codexModal) dom.codexModal.classList.toggle('show', which === 'codex');
   if (dom.helpModal) dom.helpModal.classList.toggle('show', which === 'help');
   if (dom.settingsModal) dom.settingsModal.classList.toggle('show', which === 'settings');
+  if (dom.pauseModal) dom.pauseModal.classList.toggle('show', which === 'pause');
+  installFocusTrap();
   syncStagePhase(ctx);
 
   if (which === 'biolab') renderBiolab(ctx);
@@ -70,9 +74,14 @@ export function showModal(ctx: Ctx, which: ModalKind | null): void {
 
   if (which !== null) {
     const targetModal = modalElements(ctx)[which];
+    // Фон сцены - inert, пока открыта модалка (фокус не уходит под затемнение)
+    setStageInert(ctx, targetModal ?? null);
     const focusTarget = targetModal?.querySelector<HTMLElement>('button, [href], input, [tabindex]:not([tabindex="-1"])');
     focusTarget?.focus({ preventScroll: true });
-  } else if (lastModalFocus && lastModalFocus.isConnected) {
+  } else {
+    setStageInert(ctx, null);
+  }
+  if (which === null && lastModalFocus && lastModalFocus.isConnected) {
     lastModalFocus.focus({ preventScroll: true });
     lastModalFocus = null;
   }
@@ -169,13 +178,30 @@ export async function toggleFullscreenAction(ctx: Ctx): Promise<void> {
   }
 }
 
+/** Сводка забега в карточке паузы: время, убийства, уровень */
+export function renderPauseStats(ctx: Ctx): void {
+  if (ctx.dom.pauseStatsEl) {
+    ctx.dom.pauseStatsEl.textContent = t('pause_stats', {
+      time: fmtTime(ctx.gameTime),
+      kills: ctx.kills,
+      lvl: ctx.level,
+    });
+  }
+}
+
+/** Открыть карточку паузы (раньше пауза показывала полное главное меню) */
+export function showPauseModal(ctx: Ctx): void {
+  renderPauseStats(ctx);
+  showModal(ctx, 'pause');
+}
+
 export function togglePause(ctx: Ctx): void {
   if (!ctx.started || ctx.gameOver || ctx.dying || ctx.pendingUps > 0) return;
   ctx.paused = !ctx.paused;
   if (ctx.paused) {
     ctx.svc.sfx.setTailDrone(false);
     ctx.svc.sfx.stopBgm();
-    showModal(ctx, 'intro');
+    showPauseModal(ctx);
   } else {
     ctx.svc.sfx.startBgm();
     showModal(ctx, null);
@@ -207,7 +233,7 @@ export function closeHelpModal(ctx: Ctx): void {
     ctx.svc.sfx.startBgm();
     showModal(ctx, null);
   } else {
-    showModal(ctx, !ctx.started || ctx.paused ? 'intro' : null);
+    showModal(ctx, modalBackTarget(ctx));
   }
 }
 

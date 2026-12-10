@@ -160,8 +160,11 @@ export class EnemyRenderer {
       const baseTint = e.infected ? 0xa855f7 : spored ? 0x86efac : ENEMY_COLORS[e.type];
       const coreTint = e.infected ? 0xe9d5ff : spored ? 0xd8ffd8 : ENEMY_CORES[e.type];
 
-      // Органический отклик на урон: мягкая алая/янтарная вспышка вместо ослепляющего чисто-белого
-      const hitFlash = e.flash > 0.04;
+      // Органический отклик на урон: мягкая алая/янтарная вспышка вместо ослепляющего чисто-белого.
+      // Настройка screenFlashes: softFlashes=false (off) - вспышку и squash гасим совсем,
+      // true (soft) - смягчаем squash; без настройки (тесты/headless) - прежнее поведение.
+      const flashMode = state.settings?.softFlashes;
+      const hitFlash = flashMode !== false && e.flash > 0.04;
       const enemyTint = isDead ? 0xff3b5c : hitFlash ? 0xff7b93 : baseTint;
       const enemyCoreTint = isDead ? 0xffffff : hitFlash ? 0xffcad4 : coreTint;
 
@@ -199,8 +202,8 @@ export class EnemyRenderer {
       }
 
       if (hitFlash) {
-        scaleX *= 1.14;
-        scaleY *= 0.88;
+        scaleX *= flashMode ? 1.08 : 1.14;
+        scaleY *= flashMode ? 0.94 : 0.88;
       }
 
       const isCartoonSprite = Boolean(tex);

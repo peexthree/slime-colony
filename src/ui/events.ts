@@ -9,7 +9,7 @@ import type { Ctx } from '../game/context';
 import type { ModalKind } from './modals';
 import {
   applyQualitySettings, closeHelpModal, codexNextPage, codexPrevPage, isHelpOpenedFromGame,
-  modalBackTarget, setCodexCategory, setHelpOpenedFromGame, showModal, syncAudioIcons,
+  modalBackTarget, setCodexCategory, setHelpOpenedFromGame, showModal, showPauseModal, syncAudioIcons,
   syncFullscreenButton, syncSettingsUI, toggleFullscreenAction, toggleMuteAction, togglePause,
   renderBiolab,
 } from './modals';
@@ -141,7 +141,7 @@ export function wireEvents(ctx: Ctx): void {
   if (dom.codexPrevBtn) dom.codexPrevBtn.addEventListener('click', () => codexPrevPage(ctx));
   if (dom.codexNextBtn) dom.codexNextBtn.addEventListener('click', () => codexNextPage(ctx));
   if (dom.codexOpenBtn) dom.codexOpenBtn.addEventListener('click', () => { sfx.codexOpen(); showModal(ctx, 'codex'); });
-  if (dom.codexCloseBtn) dom.codexCloseBtn.addEventListener('click', () => showModal(ctx, !ctx.started || ctx.paused ? 'intro' : null));
+  if (dom.codexCloseBtn) dom.codexCloseBtn.addEventListener('click', () => showModal(ctx, modalBackTarget(ctx)));
 
   // ---------- Руководство ----------
   const helpTabs = Array.from(document.querySelectorAll<HTMLElement>('.help-tab'));
@@ -173,6 +173,20 @@ export function wireEvents(ctx: Ctx): void {
 
   // ---------- Пауза / звук / полноэкранный режим ----------
   if (dom.pauseBtn) dom.pauseBtn.addEventListener('click', () => togglePause(ctx));
+
+  // Карточка паузы: продолжить / настройки / в главное меню (сброс забега)
+  if (dom.pauseResumeBtn) dom.pauseResumeBtn.addEventListener('click', () => togglePause(ctx));
+  if (dom.pauseSettingsBtn) dom.pauseSettingsBtn.addEventListener('click', () => showModal(ctx, 'settings'));
+  if (dom.pauseMenuBtn) {
+    dom.pauseMenuBtn.addEventListener('click', () => {
+      resetRun(ctx);
+      ctx.started = false;
+      ctx.paused = false;
+      sfx.setTailDrone(false);
+      if (dom.startBtnLabel) dom.startBtnLabel.textContent = t('start_run');
+      showModal(ctx, 'intro');
+    });
+  }
   if (dom.muteBtn) dom.muteBtn.addEventListener('click', () => toggleMuteAction(ctx));
   if (dom.fullscreenBtn) dom.fullscreenBtn.addEventListener('click', () => { void toggleFullscreenAction(ctx); });
   document.addEventListener('fullscreenchange', () => syncFullscreenButton(ctx));
@@ -228,7 +242,7 @@ export function wireEvents(ctx: Ctx): void {
     });
   }
   if (dom.settingsOpenBtn) dom.settingsOpenBtn.addEventListener('click', () => showModal(ctx, 'settings'));
-  if (dom.settingsCloseBtn) dom.settingsCloseBtn.addEventListener('click', () => showModal(ctx, !ctx.started || ctx.paused ? 'intro' : null));
+  if (dom.settingsCloseBtn) dom.settingsCloseBtn.addEventListener('click', () => showModal(ctx, modalBackTarget(ctx)));
   document.querySelectorAll('#opt-quality .settings-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       ctx.settings.quality = (btn.getAttribute('data-val') || 'medium') as typeof ctx.settings.quality;
@@ -368,7 +382,7 @@ export function wireEvents(ctx: Ctx): void {
       ctx.paused = true;
       sfx.setTailDrone(false);
       sfx.stopBgm();
-      showModal(ctx, 'intro');
+      showPauseModal(ctx);
     }
   });
 

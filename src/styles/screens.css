@@ -177,6 +177,16 @@
     }
   }
 
+  /* Де-глоу HUD (аудит 2026-12-10): свечение оставляем HP, боссу и алертам.
+     ДНК-матрица, базовый резонанс и слоты оружия - глухие: без drop-shadow
+     свечения у каждой иконки и полоски, взгляд не спорит сам с собой. */
+  #dna-wrap { border-color: rgba(255, 255, 255, 0.1); }
+  #dna-wrap .dna-ico { filter: none; }
+  #dna-wrap .dna-fill { box-shadow: none; }
+  .resonance-hud:not(.tier-mid):not(.tier-high) { border-color: rgba(102, 252, 241, 0.18); }
+  .resonance-hud:not(.tier-mid):not(.tier-high) .res-mult { text-shadow: none; }
+  #weapon-hud .wh { box-shadow: none; }
+
   /* Retro Oscilloscope 1984 (Konami easter egg) */
   body.retro-oscilloscope #stage {
     filter: sepia(1) hue-rotate(82deg) saturate(2.5) contrast(1.16);

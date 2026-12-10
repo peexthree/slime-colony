@@ -19,6 +19,7 @@ import { achievementsScreen } from './achievements';
 import { codexScreen } from './codex';
 import { helpScreen } from './help';
 import { settingsScreen } from './settings';
+import { pauseScreen } from './pause';
 
 /** Вставить SVG-спрайт и все статические экраны в DOM. root - контейнер со слотами (document.body). */
 export function injectScreens(root: HTMLElement): void {
@@ -41,7 +42,7 @@ export function injectScreens(root: HTMLElement): void {
   if (postSlot) {
     postSlot.insertAdjacentHTML(
       'beforebegin',
-      dailyScreen() + achievementsScreen() + codexScreen() + helpScreen() + settingsScreen()
+      dailyScreen() + achievementsScreen() + codexScreen() + helpScreen() + settingsScreen() + pauseScreen()
     );
     postSlot.remove();
   }

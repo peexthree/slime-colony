@@ -331,7 +331,9 @@ export class VfxLayer {
         : Math.atan2(p.y - py, p.x - px);
     }
 
-    // Души убитых врагов (полноцветная сфера + аура цвета ветки ДНК)
+    // Души убитых врагов (полноцветная сфера + аура цвета ветки ДНК).
+    // screenFlashes=off: additive-ореолы душ приглушаем вдвое.
+    const haloSoft = state.settings?.softFlashes === false ? 0.5 : 1;
     this.registry.releasePool('orbGlow');
     this.registry.releasePool('orb');
     let i = 0;
@@ -347,7 +349,7 @@ export class VfxLayer {
         const g = this.registry.makeSprite('orbGlow', o.color, 'add');
         g.position.set(o.x, o.y);
         g.scale.set((24 + Math.min(o.value, 10)) / 64);
-        g.alpha = (0.28 + 0.08 * Math.sin(time * 6 + i * 1.3)) * distFade;
+        g.alpha = (0.28 + 0.08 * Math.sin(time * 6 + i * 1.3)) * distFade * haloSoft;
       }
       const sp = this.registry.makeSprite('orb', o.color, xpTex ? 'normal' : 'add', xpTex);
       sp.position.set(o.x, o.y);

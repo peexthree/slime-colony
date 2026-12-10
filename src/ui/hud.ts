@@ -247,7 +247,9 @@ export function syncStagePhase(ctx: Ctx): void {
     Boolean(dom.codexModal?.classList.contains('show')) ||
     Boolean(dom.helpModal?.classList.contains('show')) ||
     Boolean(dom.settingsModal?.classList.contains('show')) ||
-    dom.upgradeModal.classList.contains('show');
+    Boolean(dom.pauseModal?.classList.contains('show')) ||
+    dom.upgradeModal.classList.contains('show') ||
+    dom.modal.classList.contains('show');
   if (!ctx.started) {
     dom.stage.dataset.phase = 'menu';
   } else if (ctx.gameOver) {
@@ -258,6 +260,50 @@ export function syncStagePhase(ctx: Ctx): void {
     dom.stage.dataset.phase = 'playing';
   }
   syncPauseButton(ctx);
+}
+
+/**
+ * inert всему фону сцены, пока открыта модалка: фокус с клавиатуры больше
+ * не уходит из модалки на HUD под затемнением (визуальный аудит 2026-12-10).
+ * active = сама модалка (или null - снять inert со всех детей сцены).
+ */
+export function setStageInert(ctx: Ctx, active: HTMLElement | null): void {
+  const stage = ctx.dom.stage;
+  for (const child of Array.from(stage.children)) {
+    const el = child as HTMLElement & { inert?: boolean };
+    const inert = Boolean(active && el !== active && !el.contains(active));
+    try { el.inert = inert; } catch { /* движки без inert просто пропускаем */ }
+  }
+}
+
+/** Циклический Tab внутри открытой модалки (один глобальный слушатель) */
+let focusTrapInstalled = false;
+export function installFocusTrap(): void {
+  if (focusTrapInstalled) return;
+  focusTrapInstalled = true;
+  const modalIds = ['pause-modal', 'intro', 'biolab', 'daily-modal', 'achievements-modal', 'codex', 'help-modal', 'settings-modal', 'upgrade', 'modal'];
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    let modal: HTMLElement | null = null;
+    for (const id of modalIds) {
+      const el = document.getElementById(id);
+      if (el?.classList.contains('show')) { modal = el; break; }
+    }
+    if (!modal) return;
+    const focusable = Array.from(
+      modal.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+    ).filter((el) => el.offsetParent !== null || el === (document.activeElement as HTMLElement | null));
+    if (focusable.length === 0) { e.preventDefault(); return; }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 /** Иконка кнопки паузы: play/pause */
