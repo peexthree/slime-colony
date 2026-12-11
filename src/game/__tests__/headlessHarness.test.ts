@@ -151,7 +151,7 @@ describe('headlessHarness: агрегаты', () => {
 
   it('winrate считается по выжившим в окне прогонам', () => {
     const base = {
-      branch: 'branch:vermis', hybrid: null as null, runIndex: 0, seed: 1,
+      branch: 'branch:vermis', hybrid: null as null, skill: 'reference' as const, runIndex: 0, seed: 1,
       survivalSec: 100, win: true, endedBy: 'timeLimit' as const,
       kills: 10, level: 3, scaleMaxReached: 1, scaleIdx: 0,
       deathCauseKind: null, deathCauseLabel: null,

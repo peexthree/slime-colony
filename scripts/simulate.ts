@@ -12,7 +12,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HYBRIDS } from '../src/engine/types';
-import { runHeadless, type HeadlessOptions } from '../src/game/headlessHarness';
+import {
+  ALL_SKILLS, runHeadless,
+  type HeadlessAggregate, type HeadlessOptions, type PlayerSkill,
+} from '../src/game/headlessHarness';
+import { evaluateSkillTiers, type TierReport } from '../src/game/tierCriteria';
 
 interface CliArgs {
   branch: HeadlessOptions['branch'];
@@ -21,6 +25,10 @@ interface CliArgs {
   runs: number;
   seed: number;
   report: string | null;
+  /** Один ярус мастерства зонда; по умолчанию reference */
+  skill: PlayerSkill;
+  /** Трехъярусный режим: прогнать все ярусы и вынести вердикт по tierCriteria */
+  tiers: boolean;
 }
 
 const BRANCHES = ['vermis', 'chimera', 'mycelium', 'symbiont', 'all', 'neutral'] as const;
@@ -30,6 +38,8 @@ function usage(): never {
   console.log(
     'Использование: npm run sim -- [--branch vermis|chimera|mycelium|symbiont|all|neutral]\n' +
     '               [--hybrid <id>|all|none] [--minutes N] [--runs N] [--seed N] [--report путь.json]\n' +
+    '               [--skill reference|weak|idle] [--tiers]\n' +
+    '  --tiers: три яруса мастерства одним прогоном + вердикт (код выхода 3 при провале критериев)\n' +
     'Гибриды: ' + HYBRID_IDS.join(', ')
   );
   process.exit(1);
@@ -43,6 +53,8 @@ function parseArgs(argv: string[]): CliArgs {
     runs: 10,
     seed: 12345,
     report: null,
+    skill: 'reference',
+    tiers: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
@@ -77,6 +89,12 @@ function parseArgs(argv: string[]): CliArgs {
       if (!val) usage();
       args.report = val;
       i++;
+    } else if (key === '--skill') {
+      if (!val || !ALL_SKILLS.includes(val as PlayerSkill)) usage();
+      args.skill = val as PlayerSkill;
+      i++;
+    } else if (key === '--tiers') {
+      args.tiers = true;
     } else {
       usage();
     }
@@ -126,19 +144,67 @@ function printTable(aggregates: ReturnType<typeof runHeadless>['aggregates'], mi
   console.log('');
 }
 
+/** Первый (единственный ожидаемый) агрегат яруса; при branch=all берется строка neutral-ветки vermis как базовая */
+function tierAggregate(aggregates: HeadlessAggregate[], skill: PlayerSkill): HeadlessAggregate {
+  const found = aggregates.find((a) => a.skill === skill);
+  if (!found) throw new Error(`simulate --tiers: нет агрегата яруса ${skill}`);
+  return found;
+}
+
+function printTierReport(report: TierReport): void {
+  console.log('');
+  console.log(`Трехъярусный вердикт: ${report.pass ? 'PASS' : 'FAIL'}`);
+  for (const c of report.checks) {
+    console.log(`  [${c.pass ? 'OK ' : 'FAIL'}] ${c.label} - ${c.detail}`);
+  }
+  console.log(
+    `  Соотношения: weak/ref время=${fmt(report.ratios.weakSurvivalVsRef)} ` +
+    `idle/ref время=${fmt(report.ratios.idleSurvivalVsRef)} ` +
+    `weak/ref убийства=${fmt(report.ratios.weakKillsVsRef)} ` +
+    `idle/ref убийства=${fmt(report.ratios.idleKillsVsRef)}`
+  );
+  console.log('');
+}
+
 function main(): void {
   const args = parseArgs(process.argv.slice(2));
   console.log(
-    `Запуск: branch=${args.branch} hybrid=${args.hybrid ?? 'none'} minutes=${args.minutes} runs=${args.runs} seed=${args.seed}`
+    `Запуск: branch=${args.branch} hybrid=${args.hybrid ?? 'none'} minutes=${args.minutes} runs=${args.runs} seed=${args.seed}` +
+    (args.tiers ? ' tiers=reference,weak,idle' : ` skill=${args.skill}`)
   );
   const startedAt = Date.now();
-  const { results, aggregates } = runHeadless({
+  const baseOptions: HeadlessOptions = {
     branch: args.branch,
     hybrid: args.hybrid,
     minutes: args.minutes,
     runs: args.runs,
     seed: args.seed,
-  });
+  };
+  let results: ReturnType<typeof runHeadless>['results'];
+  let aggregates: ReturnType<typeof runHeadless>['aggregates'];
+  let tierReport: TierReport | null = null;
+  if (args.tiers) {
+    // --tiers осмыслен только для одного конфига сборки: все ветки/гибриды сразу
+    // дали бы матрицу агрегатов, где вердикт по одному ярусу нечитаем.
+    if (args.branch === 'all' || args.hybrid === 'all') usage();
+    const bySkill = {} as Record<PlayerSkill, HeadlessAggregate>;
+    results = [];
+    aggregates = [];
+    for (const skill of ALL_SKILLS) {
+      const part = runHeadless({ ...baseOptions, skill });
+      results.push(...part.results);
+      aggregates.push(...part.aggregates);
+      bySkill[skill] = tierAggregate(part.aggregates, skill);
+      printTable(part.aggregates, args.minutes);
+    }
+    tierReport = evaluateSkillTiers({ ...bySkill, windowSec: args.minutes * 60 });
+    printTierReport(tierReport);
+    if (!tierReport.pass) process.exitCode = 3;
+  } else {
+    const part = runHeadless({ ...baseOptions, skill: args.skill });
+    results = part.results;
+    aggregates = part.aggregates;
+  }
   const wallSec = (Date.now() - startedAt) / 1000;
 
   // Проверка целостности метрик: NaN/Infinity в отчёте недопустимы
@@ -161,6 +227,8 @@ function main(): void {
       minutes: args.minutes,
       runs: args.runs,
       seed: args.seed,
+      skill: args.tiers ? 'all' : args.skill,
+      tiers: tierReport,
       winRule: 'winrate = доля прогонов, доживших до конца окна',
       notes: [
         'Моки: overlay/sim/sfx/radar/gamepad/joystick no-op, physarum readback = 0 (trailOwn/trailEnemy false).',
@@ -176,6 +244,7 @@ function main(): void {
     runs: results.map((r) => ({
       branch: r.branch,
       hybrid: r.hybrid,
+      skill: r.skill,
       runIndex: r.runIndex,
       seed: r.seed,
       survivalSec: Math.round(r.survivalSec * 100) / 100,

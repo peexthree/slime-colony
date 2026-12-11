@@ -458,11 +458,32 @@ export function pickUpgradeId(ctx: Ctx, hybrid: HybridId | null): string | null 
   return (nonCurse ?? avail[0]).id;
 }
 
-/** Разрешить все открытые окна апгрейдов настоящей механикой chooseUpgrade */
-export function resolveHeadlessUpgrades(ctx: Ctx, hybrid: HybridId | null): void {
+/** Уровень мастерства зонда для трехъярусной проверки баланса (см. tierCriteria.ts).
+ *  reference - текущий кайт-ИИ и приоритетная прокачка ветки;
+ *  weak - случайная точка назначения, редкая реакция, случайные карточки;
+ *  idle - игрок стоит: без ввода, карточки берутся первые попавшиеся. */
+export type PlayerSkill = 'reference' | 'weak' | 'idle';
+export const ALL_SKILLS: PlayerSkill[] = ['reference', 'weak', 'idle'];
+
+/** Выбор карточки слабого зонда: случайная не-проклятая, иначе любая */
+export function pickWeakUpgradeId(ctx: Ctx): string | null {
+  const avail = UPGRADES.filter((u) => u.avail(ctx));
+  if (avail.length === 0) return null;
+  const pool = avail.filter((u) => !u.curse);
+  const list = pool.length > 0 ? pool : avail;
+  return list[Math.floor(Math.random() * list.length)].id;
+}
+
+/** Разрешить все открытые окна апгрейдов настоящей механикой chooseUpgrade.
+ *  skill задает стратегию выбора карточек (по умолчанию reference-приоритет ветки). */
+export function resolveHeadlessUpgrades(ctx: Ctx, hybrid: HybridId | null, skill: PlayerSkill = 'reference'): void {
   let guard = 0;
   while (ctx.paused && ctx.pendingUps > 0 && guard++ < 24) {
-    const id = pickUpgradeId(ctx, hybrid);
+    const id = skill === 'weak'
+      ? pickWeakUpgradeId(ctx)
+      : skill === 'idle'
+        ? (UPGRADES.find((u) => u.avail(ctx))?.id ?? null)
+        : pickUpgradeId(ctx, hybrid);
     // Страховка: карточек нет, а окно висит - принудительно снимаем паузу
     if (!id) {
       ctx.pendingUps = 0;
@@ -628,6 +649,41 @@ export function updateHeadlessInput(ctx: Ctx, ai: HeadlessAi, dt: number): void 
   if (crowd >= 8 && ctx.callCd <= 0) ctx.callRequested = true;
 }
 
+/** Ввод слабого зонда: цель - случайная точка мира, реакция раз в 0.5 с,
+ *  без уклонения от снарядов и без поиска душ; рывок - редко и случайно.
+ *  Случайность идет через Math.random, который прогон подменяет seeded mulberry32,
+ *  поэтому weak-прогоны детерминированы при фиксированном seed. */
+export function updateWeakInput(ctx: Ctx, ai: HeadlessAi, dt: number): void {
+  ai.thinkT -= dt;
+  if (ai.thinkT > 0) return;
+  ai.thinkT = 0.5;
+  const p = ctx.player;
+  if (Math.hypot(ai.waypoint.x - p.x, ai.waypoint.y - p.y) < 120 || Math.random() < 0.15) {
+    ai.waypoint = {
+      x: 90 + Math.random() * Math.max(1, ctx.curWorldW - 180),
+      y: 90 + Math.random() * Math.max(1, ctx.curWorldH - 180),
+    };
+  }
+  ctx.mouse.active = true;
+  ctx.mouse.x = ai.waypoint.x;
+  ctx.mouse.y = ai.waypoint.y;
+  let nd = Infinity;
+  for (const e of ctx.enemies) {
+    if (e.hp <= 0) continue;
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < nd) nd = d;
+  }
+  if (nd < 110 && ctx.dashCd <= 0 && Math.random() < 0.25) ctx.dashRequested = true;
+}
+
+/** Ввод idle-зонда: никакой активности - мышь неактивна, рывок и зов не запрашиваются.
+ *  Игрок стоит на месте и умирает от врагов, как честный нулевой контроль баланса. */
+export function updateIdleInput(ctx: Ctx): void {
+  ctx.mouse.active = false;
+  ctx.dashRequested = false;
+  ctx.callRequested = false;
+}
+
 // ============================ МЕТРИКИ И ПРОГОН ============================
 
 /** Опции серии прогонов. branch 'all' - все 4 ветки; hybrid 'all' - все 6 гибридов */
@@ -638,11 +694,14 @@ export interface HeadlessOptions {
   minutes: number;
   runs: number;
   seed: number;
+  /** Уровень мастерства зонда; без поля - reference (поведение прежних прогонов) */
+  skill?: PlayerSkill;
 }
 
 export interface HeadlessRunResult {
   branch: string;
   hybrid: string | null;
+  skill: PlayerSkill;
   runIndex: number;
   seed: number;
   /** Секунды выживания (заморожены в момент смерти; полный лимит при выживании) */
@@ -683,6 +742,9 @@ export interface HeadlessAggregate {
   runs: number;
   /** Доля прогонов, выживших до конца окна симуляции */
   winrate: number;
+  /** Доля прогонов, закончившихся смертью (endedBy='death') */
+  deathRate: number;
+  skill: PlayerSkill;
   medianSurvivalSec: number;
   meanSurvivalSec: number;
   meanKills: number;
@@ -732,14 +794,17 @@ export function runSingleRun(options: HeadlessOptions, runIndex: number): Headle
     let maxEnemiesAlive = 0;
     let lastSampleSec = -1;
 
+    const skill: PlayerSkill = options.skill ?? 'reference';
     for (let step = 0; step < totalSteps; step++) {
       if (ctx.gameOver) break;
       if (ctx.paused) {
-        resolveHeadlessUpgrades(ctx, hybrid);
+        resolveHeadlessUpgrades(ctx, hybrid, skill);
         if (ctx.paused) ctx.paused = false; // посторонняя пауза без апгрейдов не должна вешать симуляцию
         continue;
       }
-      updateHeadlessInput(ctx, ai, FIXED_DT);
+      if (skill === 'idle') updateIdleInput(ctx);
+      else if (skill === 'weak') updateWeakInput(ctx, ai, FIXED_DT);
+      else updateHeadlessInput(ctx, ai, FIXED_DT);
       ARCS_SCRATCH.length = 0;
       LASERS_SCRATCH.length = 0;
       stepSimulation(ctx, FIXED_DT, step * FIXED_DT, ARCS_SCRATCH, LASERS_SCRATCH);
@@ -792,6 +857,7 @@ export function runSingleRun(options: HeadlessOptions, runIndex: number): Headle
   return {
     branch: hybrid ? `hybrid:${hybrid}` : `branch:${branch}`,
     hybrid,
+    skill,
     runIndex,
     seed: options.seed + runIndex,
     survivalSec,
@@ -829,7 +895,8 @@ export function runSingleRun(options: HeadlessOptions, runIndex: number): Headle
 export function aggregateRuns(results: HeadlessRunResult[]): HeadlessAggregate {
   if (results.length === 0) {
     return {
-      label: 'branch:empty', branch: '', hybrid: null, runs: 0, winrate: 0,
+      label: 'branch:empty', branch: '', hybrid: null, runs: 0, winrate: 0, deathRate: 0,
+      skill: 'reference' as PlayerSkill,
       medianSurvivalSec: 0, meanSurvivalSec: 0, meanKills: 0, maxScale: 0,
       meanBossTtkSec: 0, meanDps: 0, meanTailLen: 0,
     };
@@ -839,8 +906,10 @@ export function aggregateRuns(results: HeadlessRunResult[]): HeadlessAggregate {
     label: first.branch,
     branch: first.hybrid ? first.hybrid : first.branch.replace('branch:', ''),
     hybrid: first.hybrid,
+    skill: first.skill ?? 'reference',
     runs: results.length,
     winrate: results.filter((r) => r.win).length / results.length,
+    deathRate: results.filter((r) => r.endedBy === 'death').length / results.length,
     medianSurvivalSec: medianOf(results.map((r) => r.survivalSec)),
     meanSurvivalSec: meanOf(results.map((r) => r.survivalSec)),
     meanKills: meanOf(results.map((r) => r.kills)),

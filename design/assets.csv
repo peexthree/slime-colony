@@ -1,0 +1,26 @@
+slot,kind,path,fallback
+assets-codex-scale-01,webp,public/assets/codex/scale-01.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-02,webp,public/assets/codex/scale-02.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-03,webp,public/assets/codex/scale-03.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-04,webp,public/assets/codex/scale-04.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-05,webp,public/assets/codex/scale-05.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-06,webp,public/assets/codex/scale-06.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-07,webp,public/assets/codex/scale-07.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-08,webp,public/assets/codex/scale-08.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-09,webp,public/assets/codex/scale-09.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-10,webp,public/assets/codex/scale-10.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-11,webp,public/assets/codex/scale-11.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-12,webp,public/assets/codex/scale-12.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-13,webp,public/assets/codex/scale-13.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-14,webp,public/assets/codex/scale-14.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-codex-scale-15,webp,public/assets/codex/scale-15.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+assets-menu-menu-keyart,webp,public/assets/menu/menu-keyart.webp,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+contact,html,public/contact.html,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+icons-lumivore-icon,ico,public/icons/lumivore-icon.ico,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+icons-lumivore-icon,png,public/icons/lumivore-icon.png,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+privacy,html,public/privacy.html,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+terms,html,public/terms.html,"процедурный/пустой fallback в коде (см. src/engine/svgAssets, audio.ts)"
+physarum-shader,shader,src/shaders/physarum.wgsl,"WebGL2 fallback (src/engine/WebGL2Sim.ts), затем CPU-fallback"
+player-enemy-sprites,sprites,src/engine/svgAssets/,процедурные Canvas-спрайты (SpritePool)
+audio-synth,audio,src/engine/audio.ts (WebAudio),тишина: игра полностью играбельна без звука
+menu-keyart,image,public/assets/menu/menu-keyart.webp,градиентная подложка меню (CSS)
