@@ -67,6 +67,7 @@ export function spawnEnemy(ctx: Ctx, type: EnemyType, side?: number, atX?: numbe
     infected: 0,
     sporeInf: 0,
     titan: false,
+    ageSec: 0,
     colonyId: 0,
     skillCd: type === 'pulsar' ? 3 : 2,
     tail: [],
@@ -569,6 +570,7 @@ export function stepEnemies(ctx: Ctx, dt: number): void {
     }
     while (e.tail.length > e.tailCap) e.tail.shift();
 
+    e.ageSec = (e.ageSec ?? 0) + dt;
     e.flash = Math.max(0, e.flash - dt);
     e.atkCd -= dt;
     e.orbCd -= dt;

@@ -37,6 +37,8 @@ export interface Enemy {
   tailCap: number;
   /** ID био-башни, которую враг пытается отбить у игрока */
   raidNodeId?: number;
+  /** Возраст врага в секундах с момента спавна: входная анимация рендера (появление без «попа») */
+  ageSec?: number;
   dead?: boolean;
 }
 

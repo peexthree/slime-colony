@@ -206,6 +206,25 @@ export class EnemyRenderer {
         scaleY *= flashMode ? 0.94 : 0.88;
       }
 
+      // Босс и Титан крупнее хитбокса на 12%: колоссальный силуэт читается с первого кадра
+      if (e.type === 'boss' || e.titan) {
+        scaleX *= 1.12;
+        scaleY *= 1.12;
+      }
+
+      // Входная анимация спавна: тело вырастает из точки с ease-out и полупрозрачности,
+      // без резкого «попа» из пустоты; у Титана окно входа длиннее и старт мельче
+      const ageSec = e.ageSec ?? 99;
+      const isBossKind = e.type === 'boss' || e.titan;
+      const spawnWindow = isBossKind ? 1.2 : 0.45;
+      const spawnP = Math.max(0, Math.min(1, ageSec / spawnWindow));
+      const spawnEase = 1 - Math.pow(1 - spawnP, 3);
+      if (spawnP < 1) {
+        const grow = isBossKind ? 0.45 + 0.55 * spawnEase : 0.6 + 0.4 * spawnEase;
+        scaleX *= grow;
+        scaleY *= grow;
+      }
+
       const isCartoonSprite = Boolean(tex);
       const spTint = isCartoonSprite
         ? (isDead ? 0xff3b5c : hitFlash ? 0xff94a8 : e.infected > 0 ? 0xc084fc : spored ? 0x86efac : 0xffffff)
@@ -213,12 +232,30 @@ export class EnemyRenderer {
       const sp = this.registry.makeSprite('enemy', spTint, 'normal', tex);
       sp.position.set(e.x, e.y);
       sp.scale.set(scaleX, scaleY);
-      sp.alpha = isDead ? 0.45 : 0.98;
+      sp.alpha = (isDead ? 0.45 : 0.98) * (spawnP < 1 ? 0.3 + 0.7 * spawnP : 1);
 
       // Контактная тень: отделяет сущность от пола камеры (аудит 2026-12-10)
       if (!isDead) {
         this.fxOver.ellipse(e.x, e.y + e.radius * 0.62, e.radius * 1.05, e.radius * 0.42)
           .fill({ color: 0x02060a, alpha: 0.3 });
+      }
+
+      // Силуэтная окантовка: тёмный контур + цветное кольцо типа врага. Крупные и опасные
+      // типы светятся заметнее - силуэтгия читается поверх любого биома и на статичном кадре
+      if (!isDead) {
+        const rimDanger = e.type === 'brute' || e.type === 'boss' || e.titan || e.type === 'pulsar' || e.type === 'spitter' || e.type === 'colony';
+        const rimCol = e.titan ? 0xffd700 : ENEMY_COLORS[e.type];
+        const rimR = e.radius * 1.18 * (spawnP < 1 ? 0.6 + 0.4 * spawnEase : 1);
+        this.fxOver.circle(e.x, e.y, rimR)
+          .stroke({ width: 3, color: 0x160e26, alpha: rimDanger ? 0.6 : 0.35 });
+        this.fxOver.circle(e.x, e.y, rimR)
+          .stroke({ width: 1.6, color: rimCol, alpha: (rimDanger ? 0.55 + Math.sin(time * 4 + e.x) * 0.15 : 0.22) * (spawnP < 1 ? spawnP : 1) });
+        // Кольцо появления: расходящаяся волна спавна в цвете типа
+        if (spawnP < 1) {
+          const waveR = e.radius * (1 + (1 - spawnP) * 1.7);
+          this.fxOver.circle(e.x, e.y, waveR)
+            .stroke({ width: 2.4, color: rimCol, alpha: (1 - spawnP) * 0.75, cap: 'round' });
+        }
       }
 
       // Ориентация и вращение сущностей по вектору движения
@@ -272,14 +309,16 @@ export class EnemyRenderer {
             .stroke({ width: 4.5, color: 0x160e26, alpha: 0.45 + prog * 0.35 })
             .stroke({ width: 2.4, color: 0xf97316, alpha: 0.5 + prog * 0.45 });
         } else if (e.type === 'boss' || e.titan) {
+          // Титан масштаба - золото, обычный босс - розовый: хранитель метаморфоза узнаваем издалека
+          const auraCol = e.titan ? 0xffd700 : 0xff4d6d;
           const auraRad = e.radius * 1.35;
           const aStart = time * 2.2;
           this.fxOver.arc(e.x, e.y, auraRad, aStart, aStart + 1.2)
             .stroke({ width: 5.5, color: 0x160e26, alpha: 0.65, cap: 'round' })
-            .stroke({ width: 3.2, color: 0xff4d6d, alpha: 0.82, cap: 'round' });
+            .stroke({ width: 3.2, color: auraCol, alpha: 0.82, cap: 'round' });
           this.fxOver.arc(e.x, e.y, auraRad, aStart + Math.PI, aStart + Math.PI + 1.2)
             .stroke({ width: 5.5, color: 0x160e26, alpha: 0.65, cap: 'round' })
-            .stroke({ width: 3.2, color: 0xff4d6d, alpha: 0.82, cap: 'round' });
+            .stroke({ width: 3.2, color: auraCol, alpha: 0.82, cap: 'round' });
         }
       }
 
@@ -367,11 +406,52 @@ export class EnemyRenderer {
       }
 
       if (e.titan || e.type === 'boss') {
+        const crownCol = e.titan ? 0xffd700 : 0xff2a85;
         const tr = e.radius + 12 + Math.sin(time * 3.2) * 3;
         this.fxOver.circle(e.x, e.y, tr)
           .stroke({ width: 2.5, color: e.titan ? 0xffd700 : 0xffffff, alpha: 0.85 });
         this.fxOver.circle(e.x, e.y, tr + 7)
           .stroke({ width: 1.5, color: 0x9df5ff, alpha: 0.5 + Math.sin(time * 4.4) * 0.3 });
+
+        // Корона Титана: вращающиеся треугольные шипы по внешнему кольцу - отдельный
+        // силуэт хранителя метаморфоза, читаемый даже когда тело перекрыто эффектами
+        const crownCount = 12;
+        const crownBase = time * 0.7;
+        for (let k = 0; k < crownCount; k++) {
+          const ang = crownBase + (k * Math.PI * 2) / crownCount;
+          const r0 = e.radius + 20;
+          const r1 = e.radius + 34 + Math.sin(time * 3 + k) * 3;
+          const tipX = e.x + Math.cos(ang) * r1;
+          const tipY = e.y + Math.sin(ang) * r1;
+          const sideX = -Math.sin(ang) * 6;
+          const sideY = Math.cos(ang) * 6;
+          this.fxOver.moveTo(e.x + Math.cos(ang) * r0 + sideX, e.y + Math.sin(ang) * r0 + sideY)
+            .lineTo(tipX, tipY)
+            .lineTo(e.x + Math.cos(ang) * r0 - sideX, e.y + Math.sin(ang) * r0 - sideY)
+            .closePath()
+            .stroke({ width: 2, color: crownCol, alpha: 0.8, cap: 'round' });
+        }
+
+        // Наземное кольцо опасности: пунктирные дуги вращаются против короны на радиусе 1.85r
+        const groundRad = e.radius * 1.85;
+        const groundRot = -time * 1.1;
+        for (let k = 0; k < 10; k++) {
+          const start = groundRot + (k * Math.PI * 2) / 10;
+          this.fxOver.arc(e.x, e.y, groundRad, start, start + 0.34)
+            .stroke({ width: 2.6, color: crownCol, alpha: 0.45, cap: 'round' });
+        }
+
+        // Вход Титана: две расходящиеся ударные волны за первую секунду после спавна
+        if (ageSec < 1.2 && !isDead) {
+          const enterP = Math.max(0, Math.min(1, ageSec / 1.2));
+          for (let w = 0; w < 2; w++) {
+            const localP = Math.max(0, enterP - w * 0.22) / (1 - w * 0.22);
+            if (localP <= 0 || localP >= 1) continue;
+            const waveR = e.radius * (0.8 + localP * 2.6);
+            this.fxOver.circle(e.x, e.y, waveR)
+              .stroke({ width: 4 - localP * 2.4, color: w === 0 ? crownCol : 0xffffff, alpha: (1 - localP) * 0.9, cap: 'round' });
+          }
+        }
 
         // Фаза 2: Растрескивание панциря и пылающая аура ярости при HP < 40%
         if (e.hp < e.maxHp * 0.4) {
