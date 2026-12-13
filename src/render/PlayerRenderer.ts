@@ -208,8 +208,10 @@ export class PlayerRenderer {
 
     this.playerGlow.visible = true;
     this.playerGlow.position.set(px, py);
-    this.playerGlow.scale.set(((state.player.r * 2.3) / 64) * deathCoreScale);
-    this.playerGlow.alpha = (0.32 + Math.sin(time * 5) * 0.06) * deathCoreAlpha;
+    // Визуальный проход: аура заметно шире и ярче - особь читается главным объектом кадра,
+    // а не бледной каплей на плоском полу (видно на обложке плейтеста)
+    this.playerGlow.scale.set(((state.player.r * 3.1) / 64) * deathCoreScale);
+    this.playerGlow.alpha = (0.44 + Math.sin(time * 5) * 0.09) * deathCoreAlpha;
     if (isDying) this.playerGlow.tint = 0xff3b5c;
     else if (form) this.playerGlow.tint = form.glow;
 
@@ -221,7 +223,7 @@ export class PlayerRenderer {
     this.playerCore.visible = true;
     this.playerCore.position.set(px, py);
     const nucW = nucTex?.width || 128;
-    const baseCoreScale = ((state.player.r * 2.35) / nucW) * deathCoreScale;
+    const baseCoreScale = ((state.player.r * 2.85) / nucW) * deathCoreScale;
     const breath = 1 + Math.sin(time * 4.2) * 0.045;
     const moveMag = state.morph ? Math.min(1, Math.hypot(state.morph.dirX, state.morph.dirY)) : 0;
     const dashStretch = state.dashing ? 0.22 : moveMag * 0.07;
@@ -237,8 +239,21 @@ export class PlayerRenderer {
     else if (form) this.playerCore.tint = mixTint(form.glow, 0x7dffb0, 0.4);
     else this.playerCore.tint = nucTex ? 0xeafffb : 0xffffff;
 
+    // Орбитальное кольцо живого ядра: вращающиеся дуги в цвете формы шкалы дают особи
+    // узнаваемый силуэт и направление вращения даже в статичном кадре/на обложке
+    if (!isDying) {
+      const orbitCol = form ? form.glow : 0x66fcf1;
+      const orbitR = state.player.r * 2.1;
+      const rot = time * 2.4;
+      for (let k = 0; k < 8; k++) {
+        const start = rot + (k * Math.PI) / 4;
+        this.fxOver.arc(px, py, orbitR, start, start + 0.42)
+          .stroke({ width: 3, color: orbitCol, alpha: 0.75, cap: 'round' });
+      }
+      return;
+    }
+
     // Анимация гибели организма: разлом мембраны, распад на светящиеся фрагменты и ударная волна
-    if (!isDying) return;
     const rBase = state.player.r;
     if (deathP < 0.72) {
       const crackAlpha = Math.sin(Math.min(1, deathP / 0.72) * Math.PI);

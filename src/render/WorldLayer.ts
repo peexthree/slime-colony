@@ -112,6 +112,46 @@ export class WorldLayer {
     const minY = Math.max(0, cam.y - halfH);
     const maxY = Math.min(h, cam.y + halfH);
 
+    // Глубина пола (визуальный проход): крупные мягкие пятна света в цвете мембраны биома
+    // и дрейфующие споры поверх процедурного декора - без них арена читалась плоским полем
+    {
+      const poolStep = 340;
+      const poolStartX = Math.floor(minX / poolStep) * poolStep;
+      const poolStartY = Math.floor(minY / poolStep) * poolStep;
+      for (let gx = poolStartX; gx <= maxX; gx += poolStep) {
+        for (let gy = poolStartY; gy <= maxY; gy += poolStep) {
+          const hVal = Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453;
+          const rnd = hVal - Math.floor(hVal);
+          const cx = gx + (rnd - 0.5) * 160;
+          const cy = gy + (((hVal * 1.33) - Math.floor(hVal * 1.33)) - 0.5) * 160;
+          const poolR = 110 + rnd * 130;
+          const breathe = 0.85 + Math.sin(time * 0.9 + gx * 0.01 + gy * 0.013) * 0.15;
+          this.fxUnder.circle(cx, cy, poolR * breathe)
+            .fill({ color: wallCol, alpha: 0.055 })
+            .stroke({ width: 1.5, color: wallCol, alpha: 0.07 });
+          this.fxUnder.circle(cx, cy, poolR * 0.45 * breathe)
+            .fill({ color: wallCol, alpha: 0.05 });
+        }
+      }
+      const sporeStep = 210;
+      const sporeStartX = Math.floor(minX / sporeStep) * sporeStep;
+      const sporeStartY = Math.floor(minY / sporeStep) * sporeStep;
+      for (let gx = sporeStartX; gx <= maxX; gx += sporeStep) {
+        for (let gy = sporeStartY; gy <= maxY; gy += sporeStep) {
+          const hVal = Math.sin(gx * 3.711 + gy * 9.307) * 24634.6345;
+          const rnd = hVal - Math.floor(hVal);
+          if (rnd < 0.3) continue;
+          const driftX = Math.sin(time * 0.7 + gx * 0.02 + gy * 0.011) * 16;
+          const driftY = Math.cos(time * 0.55 + gy * 0.017 + gx * 0.009) * 12;
+          const sx = gx + (rnd - 0.5) * (sporeStep * 0.7) + driftX;
+          const sy = gy + (((hVal * 1.71) - Math.floor(hVal * 1.71)) - 0.5) * (sporeStep * 0.7) + driftY;
+          const twinkle = 0.55 + Math.sin(time * 2 + rnd * 40) * 0.45;
+          this.fxUnder.circle(sx, sy, 1.4 + (rnd * 2.2))
+            .fill({ color: wallCol, alpha: 0.3 * twinkle });
+        }
+      }
+    }
+
     if (!this.tex.v3?.biomes) {
       const step = scaleId === 5 ? 130 : 100;
       const startX = Math.floor(minX / step) * step;
@@ -437,12 +477,13 @@ export class WorldLayer {
       const glow = this.registry.makeSprite('nodeGlow', zoneCol, 'add');
       glow.position.set(n.x, n.y);
       glow.scale.set((n.radius * 2.3) / 64);
-      glow.alpha = isRaided ? (0.24 + Math.sin(time * 8) * 0.08) : isPlayerIn ? 0.24 : (n.owner !== 0 ? 0.18 : 0.1);
+      glow.alpha = isRaided ? (0.24 + Math.sin(time * 8) * 0.08) : isPlayerIn ? 0.24 : (n.owner !== 0 ? 0.18 : 0.16);
 
-      // Чёткая область удержания вокруг башни
+      // Чёткая область удержания вокруг башни (нейтральная зона поднята в контрасте:
+      // раньше пустые башни тонули серыми кольцами в поле арены)
       this.fxUnder.circle(n.x, n.y, n.radius * pulse)
-        .fill({ color: zoneCol, alpha: isPlayerIn ? 0.11 : isRaided ? 0.12 : n.owner === 1 ? 0.07 : 0.045 })
-        .stroke({ width: isPlayerIn || isRaided || isContested ? 2.4 : 1.5, color: zoneCol, alpha: isPlayerIn || isRaided ? 0.85 : 0.45 });
+        .fill({ color: zoneCol, alpha: isPlayerIn ? 0.11 : isRaided ? 0.12 : n.owner === 1 ? 0.07 : 0.075 })
+        .stroke({ width: isPlayerIn || isRaided || isContested ? 2.4 : 1.5, color: zoneCol, alpha: isPlayerIn || isRaided ? 0.85 : 0.62 });
 
       // Кольцо ядра башни с мультяшной подложкой
       this.fxOver.circle(n.x, n.y, coreR)
