@@ -23,6 +23,31 @@ const TAIL_PALETTES: Record<'ok' | 'low' | 'crit', [number, number]> = {
   crit: [0xff6b6b, 0xffb0b0],
 };
 
+/** Фирменные цвета геномов - доминирующая ветка окрашивает тело и хвост */
+type Branch = 'vermis' | 'chimera' | 'mycelium' | 'symbiont';
+const BRANCH_COL: Record<Branch, number> = {
+  vermis: 0x66fcf1,
+  chimera: 0xff5c7a,
+  mycelium: 0x86efac,
+  symbiont: 0xffd166,
+};
+
+/** Стадия эволюции: сумма уровней ДНК (0..12); апекс - гибрид или почти полное развитие */
+function evolutionOf(m: RenderState['morph']): { stage: number; apex: boolean } {
+  if (!m) return { stage: 0, apex: false };
+  const stage = m.vermis + m.chimera + m.mycelium + m.symbiont;
+  return { stage, apex: Boolean(m.hybrid) || stage >= 10 };
+}
+
+function dominantBranch(m: RenderState['morph']): { id: Branch; lvl: number } | null {
+  if (!m) return null;
+  let best: { id: Branch; lvl: number } | null = null;
+  for (const id of ['vermis', 'chimera', 'mycelium', 'symbiont'] as Branch[]) {
+    if (m[id] > 0 && (!best || m[id] > best.lvl)) best = { id, lvl: m[id] };
+  }
+  return best;
+}
+
 export class PlayerRenderer {
   private playerGlow!: Sprite;
   private playerCore!: Sprite;
@@ -66,13 +91,38 @@ export class PlayerRenderer {
     this.predatorEyeContainer2.visible = false;
   }
 
-  /** Хвост светляка: цепь сегментов от тела к кончику (Анатомия Wave 3) */
-  updateTail(state: RenderState, time: number, tailStrikePulse = 0): void {
+  /** Хвост светляка: цепь сегментов от тела к кончику (Анатомия Wave 3).
+   *  Удар хвостом: волна-вспышка бежит от тела к кончику, жало делает выпад к цели и оставляет дугу-росчерк.
+   *  Геномы меняют хвост: Вермис - толще и крупнее жало, Химера - костяные шипы,
+   *  Мицелий - светящиеся споровые пузыри, Симбионт - кристальные плавники. */
+  updateTail(state: RenderState, time: number, strike: { p: number; tx: number; ty: number } = { p: 0, tx: 0, ty: 0 }): void {
     this.registry.releasePool('ptail');
     this.registry.releasePool('ptail_vert');
     this.registry.releasePool('ptail_stinger');
+    const tailStrikePulse = strike.p;
     const tail = state.player.tail;
     const tn = tail.length;
+    const m = state.morph;
+    const evo = evolutionOf(m);
+    const dom = dominantBranch(m);
+    const thick = 1 + (m?.vermis ?? 0) * 0.09 + evo.stage * 0.02;
+    // Анимация удара: st 0..1 от начала к концу
+    const striking = tailStrikePulse > 0 && tn > 3 && !state.playerDeath;
+    const st = 1 - tailStrikePulse;
+    const lunge = striking ? Math.sin(Math.min(1, st * 1.25) * Math.PI) : 0;
+    const front = 1 - Math.min(1, st * 2.2); // фронт вспышки: 1 - у тела, 0 - у кончика
+    let lungeX = 0;
+    let lungeY = 0;
+    if (striking) {
+      const dx = strike.tx - tail[0].x;
+      const dy = strike.ty - tail[0].y;
+      const d = Math.hypot(dx, dy) || 1;
+      const reach = Math.min(d, 46 + state.player.r * 2.2);
+      lungeX = (dx / d) * reach;
+      lungeY = (dy / d) * reach;
+    }
+    let tipPX = 0;
+    let tipPY = 0;
     const deathP = state.playerDeath ? Math.max(0, Math.min(1, state.playerDeath.progress)) : 0;
     const isDying = Boolean(state.playerDeath);
     const [tc1, tc2] = TAIL_PALETTES[state.tailState];
@@ -102,10 +152,19 @@ export class PlayerRenderer {
       const waveAmp = Math.sin((1 - frac) * Math.PI) * Math.min(7, state.player.r * 0.55);
       const scatter = isDying ? Math.sin(i * 2.1) * deathP * 26 : 0;
       const waveOffset = Math.sin(time * 7 - (tn - 1 - i) * 0.28) * waveAmp + scatter;
-      const finalX = tail[i].x + tnx * waveOffset;
-      const finalY = tail[i].y + tny * waveOffset;
-      const alignPrevX = prevX + tnx * waveOffset * 0.8;
-      const alignPrevY = prevY + tny * waveOffset * 0.8;
+      // Выпад жала: кончик хвоста (последние ~35%) тянется к цели с плавным затуханием к телу
+      const kTip = i / Math.max(1, tn - 1);
+      const wTip = striking ? Math.pow(Math.max(0, 1 - kTip / 0.35), 2) * lunge : 0;
+      const wPrev = striking ? Math.pow(Math.max(0, 1 - (i + step) / Math.max(1, tn - 1) / 0.35), 2) * lunge : 0;
+      const finalX = tail[i].x + tnx * waveOffset + lungeX * wTip;
+      const finalY = tail[i].y + tny * waveOffset + lungeY * wTip;
+      const alignPrevX = prevX + tnx * waveOffset * 0.8 + lungeX * wPrev;
+      const alignPrevY = prevY + tny * waveOffset * 0.8 + lungeY * wPrev;
+      if (i === 0) { tipPX = finalX; tipPY = finalY; }
+      // Волна-вспышка удара, бегущая по позвонкам
+      const flare = striking ? Math.max(0, 1 - Math.abs(kTip - front) / 0.14) * tailStrikePulse : 0;
+      const segRX = segR * thick * (1 + flare * 0.45);
+      if (!isDying) this.drawTailDecor(m, i, step, tn, finalX, finalY, tnx, tny, segRX, alpha, time, flare);
 
       // Тонкие боковые плавники рисуем только как fallback, если нет мультяшных позвонков
       if (!this.tex.v3?.tail.tailVertebra && i > 1 && i < tn - 2 && (i / step) % 2 === 0) {
@@ -116,7 +175,10 @@ export class PlayerRenderer {
           .stroke({ width: 1.4, color: tc1, alpha: alpha * 0.4 });
       }
 
-      const formTint = state.morph ? mixTint(SCALES[state.morph.scaleId - 1].glow, 0x7dffb0, 0.4) : 0xeafffb;
+      const baseForm = state.morph ? mixTint(SCALES[state.morph.scaleId - 1].glow, 0x7dffb0, 0.4) : 0xeafffb;
+      const domMix = dom ? Math.min(0.5, dom.lvl * 0.16) : 0;
+      const formTint0 = dom ? mixTint(baseForm, BRANCH_COL[dom.id], domMix) : baseForm;
+      const formTint = flare > 0 ? mixTint(formTint0, 0xffffff, flare * 0.8) : formTint0;
       const segTint = isDying
         ? 0xff5c77
         : state.tailState === 'crit'
@@ -129,20 +191,99 @@ export class PlayerRenderer {
         // Кончик хвоста: мультяшное ядовитое жало (делает выпад при казни жертвы)
         const sp = this.registry.makeSprite('ptail_stinger', tailStrikePulse > 0.15 ? 0xfef08a : segTint, 'normal', this.tex.v3.tail.tailStinger);
         alignTailSegment(sp, finalX, finalY, alignPrevX, alignPrevY);
-        sp.scale.set(((segR * 2.8) * (1 + tailStrikePulse * 0.5)) / 128);
-        sp.alpha = alpha;
+        const stingGrow = 1 + (m?.vermis ?? 0) * 0.16 + (evo.apex ? 0.25 : 0);
+        sp.scale.set(((segR * 2.8) * stingGrow * (1 + lunge * 0.55)) / 128);
+        sp.alpha = Math.min(1, alpha + lunge * 0.4);
       } else if (this.tex.v3?.tail.tailVertebra) {
         // Мультяшный позвонок хвоста
         const sp = this.registry.makeSprite('ptail_vert', segTint, 'normal', this.tex.v3.tail.tailVertebra);
         alignTailSegment(sp, finalX, finalY, alignPrevX, alignPrevY);
-        sp.scale.set((segR * 2.6) / 128);
-        sp.alpha = alpha;
+        sp.scale.set((segRX * 2.6) / 128);
+        sp.alpha = Math.min(1, alpha + flare * 0.3);
       } else {
         const sp = this.registry.makeSprite('ptail', tint, 'normal');
         sp.position.set(finalX, finalY);
-        sp.scale.set((segR * 2.0) / 64);
+        sp.scale.set((segRX * 2.0) / 64);
         sp.alpha = alpha;
       }
+    }
+
+    // Росчерк удара: светящаяся дуга от жала к цели + ударная искра в точке попадания
+    if (striking && st > 0.15 && st < 0.85) {
+      const a = Math.sin(((st - 0.15) / 0.7) * Math.PI);
+      const col = dom ? BRANCH_COL[dom.id] : 0x66fcf1;
+      const mx = (tipPX + strike.tx) / 2 + (strike.ty - tipPY) * 0.25;
+      const my = (tipPY + strike.ty) / 2 - (strike.tx - tipPX) * 0.25;
+      this.fxOver.moveTo(tipPX, tipPY).quadraticCurveTo(mx, my, strike.tx, strike.ty)
+        .stroke({ width: 7 * a, color: col, alpha: 0.35 * a, cap: 'round' })
+        .stroke({ width: 2.4 * a, color: 0xffffff, alpha: 0.9 * a, cap: 'round' });
+      if (st > 0.4) {
+        const ia = (st - 0.4) / 0.45;
+        const ir = 6 + ia * 16;
+        for (let k = 0; k < 4; k++) {
+          const ang = k * (Math.PI / 2) + 0.4;
+          this.fxOver.moveTo(strike.tx + Math.cos(ang) * ir * 0.4, strike.ty + Math.sin(ang) * ir * 0.4)
+            .lineTo(strike.tx + Math.cos(ang) * ir, strike.ty + Math.sin(ang) * ir)
+            .stroke({ width: 2.2, color: 0xffffff, alpha: (1 - ia) * 0.9, cap: 'round' });
+        }
+      }
+    }
+  }
+
+  /** Украшения сегмента хвоста по уровням геномов (рисуются под позвонками в organLayer) */
+  private drawTailDecor(
+    m: RenderState['morph'], i: number, step: number, tn: number,
+    x: number, y: number, nx: number, ny: number, segR: number, alpha: number, time: number, flare: number,
+  ): void {
+    if (!m || i < 2 || i > tn - 3) return;
+    const idx = Math.round(i / step);
+    const a = alpha * 0.95;
+    // Химера: парные костяные шипы, чаще и длиннее с уровнем
+    if (m.chimera > 0 && idx % (5 - m.chimera) === 0) {
+      const len = segR * (0.7 + m.chimera * 0.35);
+      const tx = -ny;
+      const ty = nx;
+      for (const s of [-1, 1]) {
+        const bx = x + nx * s * segR * 0.7;
+        const by = y + ny * s * segR * 0.7;
+        const ex = bx + nx * s * len - tx * len * 0.45;
+        const ey = by + ny * s * len - ty * len * 0.45;
+        this.organLayer.poly([
+          { x: bx - tx * segR * 0.35, y: by - ty * segR * 0.35 },
+          { x: ex, y: ey },
+          { x: bx + tx * segR * 0.35, y: by + ty * segR * 0.35 },
+        ]).fill({ color: mixTint(0xfff1e6, 0xff5c7a, 0.35 + flare * 0.4), alpha: a })
+          .stroke({ width: 1.4, color: 0x2a0d18, alpha: a * 0.85 });
+      }
+    }
+    // Мицелий: светящиеся споровые пузыри, пульсирующие волной по хвосту
+    if (m.mycelium > 0 && idx % (4 - Math.min(2, m.mycelium - 1)) === 1) {
+      const s = idx % 2 === 0 ? 1 : -1;
+      const pr = segR * (0.28 + m.mycelium * 0.07) * (1 + Math.sin(time * 5 - i * 0.4) * 0.18);
+      const bx = x + nx * s * segR * 0.85;
+      const by = y + ny * s * segR * 0.85;
+      this.organLayer.circle(bx, by, pr * 1.9).fill({ color: 0x86efac, alpha: a * 0.18 });
+      this.organLayer.circle(bx, by, pr).fill({ color: 0xbbf7d0, alpha: a })
+        .stroke({ width: 1.2, color: 0x14532d, alpha: a * 0.8 });
+    }
+    // Симбионт: полупрозрачные кристаллические плавники (с 2 уровня)
+    if (m.symbiont >= 2 && idx % 6 === 3) {
+      const flap = 1 + Math.sin(time * 6 - i * 0.3) * 0.2;
+      const fw = segR * (1.4 + m.symbiont * 0.35) * flap;
+      for (const s of [-1, 1]) {
+        this.organLayer.poly([
+          { x: x + nx * s * segR * 0.6, y: y + ny * s * segR * 0.6 },
+          { x: x + nx * s * fw - ny * segR, y: y + ny * s * fw + nx * segR },
+          { x: x + nx * s * fw * 0.55 + ny * segR * 0.6, y: y + ny * s * fw * 0.55 - nx * segR * 0.6 },
+        ]).fill({ color: 0xffd166, alpha: a * 0.28 })
+          .stroke({ width: 1.3, color: 0xfff7d6, alpha: a * 0.75 });
+      }
+    }
+    // Вермис 3: светящиеся кольца-сегменты мускулатуры
+    if (m.vermis >= 3 && idx % 4 === 0) {
+      this.organLayer.moveTo(x - nx * segR * 1.05, y - ny * segR * 1.05)
+        .lineTo(x + nx * segR * 1.05, y + ny * segR * 1.05)
+        .stroke({ width: 2, color: 0x66fcf1, alpha: a * (0.5 + flare * 0.5), cap: 'round' });
     }
   }
 
@@ -210,7 +351,9 @@ export class PlayerRenderer {
     this.playerGlow.position.set(px, py);
     // Визуальный проход: аура заметно шире и ярче - особь читается главным объектом кадра,
     // а не бледной каплей на плоском полу (видно на обложке плейтеста)
-    this.playerGlow.scale.set(((state.player.r * 3.1) / 64) * deathCoreScale);
+    const evo = evolutionOf(state.morph);
+    const dom = dominantBranch(state.morph);
+    this.playerGlow.scale.set(((state.player.r * 3.1 * (1 + evo.stage * 0.035)) / 64) * deathCoreScale);
     this.playerGlow.alpha = (0.44 + Math.sin(time * 5) * 0.09) * deathCoreAlpha;
     if (isDying) this.playerGlow.tint = 0xff3b5c;
     else if (form) this.playerGlow.tint = form.glow;
@@ -223,7 +366,7 @@ export class PlayerRenderer {
     this.playerCore.visible = true;
     this.playerCore.position.set(px, py);
     const nucW = nucTex?.width || 128;
-    const baseCoreScale = ((state.player.r * 2.85) / nucW) * deathCoreScale;
+    const baseCoreScale = ((state.player.r * 2.85 * (1 + evo.stage * 0.018)) / nucW) * deathCoreScale;
     const breath = 1 + Math.sin(time * 4.2) * 0.045;
     const moveMag = state.morph ? Math.min(1, Math.hypot(state.morph.dirX, state.morph.dirY)) : 0;
     const dashStretch = state.dashing ? 0.22 : moveMag * 0.07;
@@ -236,19 +379,49 @@ export class PlayerRenderer {
       : isDying ? time * 3.5 : 0;
     this.playerCore.alpha = deathCoreAlpha;
     if (isDying) this.playerCore.tint = 0xff7b93;
-    else if (form) this.playerCore.tint = mixTint(form.glow, 0x7dffb0, 0.4);
+    else if (form) {
+      const base = mixTint(form.glow, 0x7dffb0, 0.4);
+      this.playerCore.tint = dom ? mixTint(base, BRANCH_COL[dom.id], Math.min(0.45, dom.lvl * 0.14)) : base;
+    }
     else this.playerCore.tint = nucTex ? 0xeafffb : 0xffffff;
 
     // Орбитальное кольцо живого ядра: вращающиеся дуги в цвете формы шкалы дают особи
     // узнаваемый силуэт и направление вращения даже в статичном кадре/на обложке
     if (!isDying) {
-      const orbitCol = form ? form.glow : 0x66fcf1;
-      const orbitR = state.player.r * 2.1;
+      const orbitCol = dom ? mixTint(form ? form.glow : 0x66fcf1, BRANCH_COL[dom.id], 0.5) : (form ? form.glow : 0x66fcf1);
+      const orbitR = state.player.r * (2.1 + evo.stage * 0.03);
       const rot = time * 2.4;
-      for (let k = 0; k < 8; k++) {
-        const start = rot + (k * Math.PI) / 4;
-        this.fxOver.arc(px, py, orbitR, start, start + 0.42)
+      // Число дуг орбиты растёт с эволюцией: видно, насколько развит организм
+      const arcs = 4 + Math.min(8, Math.floor(evo.stage * 0.75));
+      for (let k = 0; k < arcs; k++) {
+        const start = rot + (k * Math.PI * 2) / arcs;
+        this.fxOver.arc(px, py, orbitR, start, start + Math.min(0.9, 2.6 / arcs))
           .stroke({ width: 3, color: orbitCol, alpha: 0.75, cap: 'round' });
+      }
+      // Второе контр-кольцо с середины развития
+      if (evo.stage >= 6) {
+        const r2 = orbitR * 1.22;
+        for (let k = 0; k < 3; k++) {
+          const s = -time * 1.6 + (k * Math.PI * 2) / 3;
+          this.fxOver.arc(px, py, r2, s, s + 0.7).stroke({ width: 1.6, color: 0xffffff, alpha: 0.45, cap: 'round' });
+        }
+      }
+      // Апекс-форма: сияющая корона из золотых лучей - финал эволюции виден сразу
+      if (evo.apex) {
+        const cr = state.player.r * 1.55;
+        const pulse = 1 + Math.sin(time * 3) * 0.08;
+        this.fxOver.circle(px, py, cr * 1.9 * pulse).fill({ color: 0xffd166, alpha: 0.07 });
+        for (let k = 0; k < 7; k++) {
+          const ca = time * 0.6 + (k * Math.PI * 2) / 7;
+          const c = Math.cos(ca);
+          const s = Math.sin(ca);
+          const len = state.player.r * 0.75 * pulse;
+          this.fxOver.poly([
+            { x: px + c * cr - s * 4, y: py + s * cr + c * 4 },
+            { x: px + c * (cr + len), y: py + s * (cr + len) },
+            { x: px + c * cr + s * 4, y: py + s * cr - c * 4 },
+          ]).fill({ color: 0xffe08a, alpha: 0.85 }).stroke({ width: 1.2, color: 0xffffff, alpha: 0.9 });
+        }
       }
       return;
     }

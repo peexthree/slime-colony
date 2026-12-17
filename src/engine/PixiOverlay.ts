@@ -130,7 +130,7 @@ export class PixiOverlay {
     this.worldLayer.updateNeuralLinks(state, time);
 
     // Игрок: хвост, шлейф рывка, тело, органы морфологии
-    this.player.updateTail(state, time, this.vfx.getTailStrikePulse());
+    this.player.updateTail(state, time, this.vfx.getTailStrike());
     this.vfx.updateDashTrail(state, dt);
     this.player.updateBody(state, time);
     this.player.updateOrgans(state, time);
@@ -168,6 +168,11 @@ export class PixiOverlay {
   /** Анимация казни/укола кончиком хвоста по жертве */
   spawnTailKill(tipX: number, tipY: number, tx: number, ty: number, r = 16, color = 0x66fcf1): void {
     this.vfx.spawnTailKill(tipX, tipY, tx, ty, r, color);
+  }
+
+  /** Удар хвостом-хлыстом по цели (анимация замаха и выпада жала) */
+  triggerTailStrike(tx: number, ty: number): void {
+    this.vfx.triggerTailStrike(tx, ty);
   }
 
   /** Всплывающая цифра урона над врагом (crit - золотым крупным шрифтом) */

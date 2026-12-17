@@ -41,6 +41,8 @@ export class VfxLayer {
   /** Анимации убийства/укола кончиком хвоста */
   private tailKills: { tipX: number; tipY: number; tx: number; ty: number; r: number; color: number; life: number; maxLife: number }[] = [];
   private tailStrikeTimer = 0;
+  private tailStrikeX = 0;
+  private tailStrikeY = 0;
   /** Пятна биомассы на месте погибших врагов */
   private splats: { x: number; y: number; r: number; color: number; life: number; maxLife: number }[] = [];
   /** Призрачный шлейф Фазового рывка */
@@ -160,12 +162,27 @@ export class VfxLayer {
   spawnTailKill(tipX: number, tipY: number, tx: number, ty: number, r = 16, color = 0x66fcf1): void {
     if (this.tailKills.length > 16) this.tailKills.shift();
     this.tailKills.push({ tipX, tipY, tx, ty, r, color, life: 0.34, maxLife: 0.34 });
-    this.tailStrikeTimer = 0.24;
+    this.tailStrikeTimer = 0.32;
+    this.tailStrikeX = tx;
+    this.tailStrikeY = ty;
+  }
+
+  /** Удар хвостом по цели без убийства: запускает анимацию хлыста, если прошлый удар уже доигран */
+  triggerTailStrike(tx: number, ty: number): void {
+    if (this.tailStrikeTimer > 0.06) return;
+    this.tailStrikeTimer = 0.32;
+    this.tailStrikeX = tx;
+    this.tailStrikeY = ty;
   }
 
   /** Текущий импульс выпада жала на кончике хвоста (0..1) */
   getTailStrikePulse(): number {
-    return Math.max(0, Math.min(1, this.tailStrikeTimer / 0.24));
+    return Math.max(0, Math.min(1, this.tailStrikeTimer / 0.32));
+  }
+
+  /** Полное состояние удара хвостом: прогресс 0..1 (1 = начало) и точка цели */
+  getTailStrike(): { p: number; tx: number; ty: number } {
+    return { p: this.getTailStrikePulse(), tx: this.tailStrikeX, ty: this.tailStrikeY };
   }
 
   /** Взрыв смерти: осколки в цвете врага разлетаются из точки убийства.

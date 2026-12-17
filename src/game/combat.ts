@@ -403,6 +403,7 @@ export function stepTailWhip(ctx: Ctx, dt: number): void {
           e.flash = 0.06;
           e.tailCd = TAIL.cd;
           ctx.svc.overlay.pushDamage(e.x, e.y - e.radius - 6, inDmg, 0x66fcf1);
+          ctx.svc.overlay.triggerTailStrike?.(e.x, e.y);
           ctx.damageDealt += inDmg;
           ctx.dmgTail += inDmg;
           // «Отражение» элиты: часть урона возвращается бойцу вблизи
